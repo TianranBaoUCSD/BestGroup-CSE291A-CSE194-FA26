@@ -5,14 +5,13 @@ import BayMap from './components/BayMap.jsx';
 import MapOverlay from './components/MapOverlay.jsx';
 import Legend from './components/Legend.jsx';
 import DetailsPanel from './components/DetailsPanel.jsx';
-import { BAY_BOUNDS, DATASETS, YEAR_MIN } from './constants.js';
+import { DATASETS, YEAR_MIN } from './constants.js';
 import { useAvailableYears } from './hooks/useAvailableYears.js';
 import { useGeoData } from './hooks/useGeoData.js';
 import { useMetrics } from './hooks/useMetrics.js';
 import { usePlayback } from './hooks/usePlayback.js';
 import { useShareDomains } from './hooks/useShareDomains.js';
 import { makeColorScale } from './lib/colors.js';
-import { featureBounds } from './lib/geo.js';
 import { deriveValues } from './lib/metrics.js';
 import { pickYear } from './lib/years.js';
 
@@ -25,6 +24,7 @@ export default function App() {
   });
   const [countyId, setCountyId] = useState(null);
   const [fitTarget, setFitTarget] = useState(null);
+  const [showCompanies, setShowCompanies] = useState(true);
 
   const geo = useGeoData();
   const metrics = useMetrics(dataset, year);
@@ -69,21 +69,18 @@ export default function App() {
     [countyFeatures],
   );
 
-  const pickCounty = useCallback(
-    (geoid) => {
-      const f = countyFeatures.find((c) => c.properties.geoid === geoid);
-      setCountyId(geoid);
-      if (f) setFitTarget({ bounds: featureBounds(f) });
-    },
-    [countyFeatures],
-  );
+  // fitTarget: a new object each time, so asking for the same view again still moves the map.
+  const pickCounty = useCallback((geoid) => {
+    setCountyId(geoid);
+    setFitTarget({ geoid });
+  }, []);
 
   const goBayArea = () => {
     setCountyId(null);
-    setFitTarget({ bounds: BAY_BOUNDS });
+    setFitTarget({ geoid: null });
   };
 
-  const recenter = () => setFitTarget({ bounds: county ? featureBounds(county) : BAY_BOUNDS });
+  const recenter = () => setFitTarget({ geoid: countyId });
 
   return (
     <div className="page">
@@ -109,6 +106,11 @@ export default function App() {
         <div className="main">
           <BayMap
             counties={geo.counties}
+            context={geo.context}
+            roads={geo.roads}
+            places={geo.places}
+            companies={showCompanies ? geo.companies : null}
+            year={year}
             values={values}
             metric={metric}
             colorScale={colorScale}
@@ -122,6 +124,8 @@ export default function App() {
               countyName={county?.properties.name ?? null}
               onGoBayArea={goBayArea}
               onRecenter={recenter}
+              showCompanies={showCompanies}
+              onToggleCompanies={geo.companies ? () => setShowCompanies((v) => !v) : null}
               legend={
                 <Legend
                   dataset={dataset}

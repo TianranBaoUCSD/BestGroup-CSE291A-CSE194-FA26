@@ -1,0 +1,80 @@
+# Companies on the map with no opening year yet: hidden until they have one.
+# Add each to office_opened.json as  "<ref>": {"company": ..., "year": ..., "confidence": ..., "source": url, "note": ...}
+# then run build_companies.py again.
+
+hq     Nextpower                        Fremont                sec:1852131
+hq     Pinterest                        San Francisco          sec:1506293
+hq     Replit                           San Francisco          osm:node/11984289374
+office ABB Group                        Mountain View          osm:node/1586562752
+office ABB Group                        San Jose               osm:way/38918695
+office ASML                             San Jose               osm:way/207907283
+office ASUS                             Fremont                osm:node/11707451253
+office AT&T                             San Francisco          osm:node/6371082979
+office Accenture                        San Jose               osm:node/3711066917
+office Amazon                           Sunnyvale              osm:way/310940541
+office Amazon                           Santa Clara            osm:way/417918754
+office Amazon                           Palo Alto              osm:node/13253156899
+office Apple                            Sunnyvale              osm:way/206121443
+office Apple                            Santa Clara            osm:node/11887604862
+office Apple                            Los Gatos              osm:node/2637755082
+office Apple                            Santa Clara            osm:node/8231962078
+office Apple                            San Jose               osm:node/9576810082
+office Atlassian                        Mountain View          osm:way/31486960
+office Baidu                            Sunnyvale              osm:way/99627013
+office Boston Dynamics                  Mountain View          osm:way/207145046
+office Broadcom                         San Jose               osm:node/4060544589
+office Broadcom                         Sunnyvale              osm:way/30827954
+office China Mobile                     Milpitas               osm:node/8667643356
+office Cisco                            San Jose               osm:node/12121209447
+office Citrix Systems                   Santa Clara            osm:way/54119625
+office Comcast                          Burlingame             osm:way/30403828
+office Comcast                          Palo Alto              osm:node/13417268164
+office Coursera                         Mountain View          osm:way/31486940
+office Flex                             San Jose               osm:way/116936501
+office General Dynamics                 San Jose               osm:way/219143537
+office Google                           Mountain View          osm:way/375019310
+office Google                           Sunnyvale              osm:way/34516921
+office Groupon                          Palo Alto              osm:way/232276163
+office Hewlett Packard Enterprise       Milpitas               osm:node/12975914393
+office Hitachi                          San Jose               osm:node/6407386453
+office Hitachi                          Santa Clara            osm:way/337818333
+office Hitachi                          Newark                 osm:way/504346732
+office IBM                              Foster City            osm:way/723313894
+office Infineon Technologies            Milpitas               osm:node/3822118692
+office JD.com                           Mountain View          osm:node/6816244066
+office Koninklijke Philips NV           Milpitas               osm:node/12968017086
+office Lyft                             San Jose               osm:node/4514950807
+office Meta Platforms                   Sunnyvale              osm:way/689199792
+office Microsoft                        Santa Clara            osm:node/8231968800
+office NXP Semiconductors               San Jose               osm:node/11543471269
+office Nasdaq                           San Francisco          osm:node/11019019836
+office NetApp                           Sunnyvale              osm:way/99813499
+office Nokia                            Mountain View          osm:way/206128797
+office Northrop Grumman                 Sunnyvale              osm:way/308966965
+office Oracle                           San Jose               osm:node/3676933226
+office Palantir Technologies            Palo Alto              osm:way/132296646
+office Panasonic                        Burlingame             osm:node/10742623351
+office Panasonic                        Mountain View          osm:way/206128760
+office Pandora                          San Jose               osm:node/8667984003
+office Qualcomm                         Santa Clara            osm:way/205807900
+office Renesas Electronics              Milpitas               osm:node/7947936434
+office Renesas Electronics              San Jose               osm:way/23807541
+office SAP                              Palo Alto              osm:way/232396711
+office SK Hynix                         San Jose               osm:way/219128549
+office Salesforce                       Palo Alto              osm:way/120110760
+office Samsung Electronics              San Jose               osm:relation/7356687
+office Samsung Electronics              Mountain View          osm:way/301566797
+office Seagate Technology               Fremont                osm:node/12398574802
+office Siemens                          Mountain View          osm:node/6816244065
+office TSMC                             San Jose               osm:way/219298815
+office Tesla                            Palo Alto              osm:node/13586088366
+office Tesla                            Hayward                osm:way/45222836
+office Tesla                            Fremont                osm:way/1013976205
+office TomTom                           San Jose               osm:node/11099709943
+office Uber                             Oakland                osm:node/12051943873
+office VIA Technologies                 Fremont                osm:node/12766728556
+office Verizon                          Palo Alto              osm:node/11789489362
+office Visa                             Foster City            osm:way/134234475
+office Western Digital                  Mountain View          osm:way/100490459
+office Wipro                            Mountain View          osm:way/99815591
+office eBay                             San Jose               osm:way/44491356

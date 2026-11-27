@@ -5,7 +5,7 @@ counties from 2000 to 2026.
 
 ```
 cse194/
-├── frontend/   React (Vite) + Leaflet map, year slider, Housing/Demographics switch
+├── frontend/   React (Vite) + SVG map (d3-geo), year slider, Housing/Demographics switch
 └── backend/    FastAPI + PostgreSQL service that serves metrics by county and year
 ```
 
@@ -24,6 +24,20 @@ alembic upgrade head                 # create the tables
 python scripts/load_data.py          # load /data into them
 python scripts/export_api.py         # write the snapshot into frontend/public/data/api
 ```
+
+The map's geometry is already in `frontend/public/data`. To rebuild it (needs internet; run from the project root):
+
+```bash
+python backend/scripts/build_data.py --skip-data   # county, road and city outlines (U.S. Census Bureau)
+python backend/scripts/build_companies.py          # tech company HQs, offices + logos (SEC EDGAR, Wikidata, OpenStreetMap)
+```
+
+Each company point keeps the records it came from in `properties.refs` (`sec:<CIK>`, `wd:<Q-id>`,
+`osm:<type>/<id>`). Each company shows on the map from the year it opened: a headquarters from its
+founding year (Wikidata), an office from the researched year in `backend/data/office_opened.json`
+(with source and confidence). Offices with no year yet are hidden; `backend/data/office_opened_todo.txt`
+lists them. A headquarters with no public street address sits at its city's center
+(`approx: true`, drawn with a dashed ring).
 
 **2. Frontend** (Node 18+), in a second terminal
 

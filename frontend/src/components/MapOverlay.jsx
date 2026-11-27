@@ -1,7 +1,16 @@
 import { useState } from 'react';
 
 /** Google-Maps-style floating controls drawn on top of the map. */
-export default function MapOverlay({ countyOptions, onSearchPick, countyName, onGoBayArea, onRecenter, legend }) {
+export default function MapOverlay({
+  countyOptions,
+  onSearchPick,
+  countyName,
+  onGoBayArea,
+  onRecenter,
+  showCompanies,
+  onToggleCompanies,
+  legend,
+}) {
   const [query, setQuery] = useState('');
   const [notFound, setNotFound] = useState(false);
 
@@ -49,12 +58,28 @@ export default function MapOverlay({ countyOptions, onSearchPick, countyName, on
         </form>
         {notFound && <p className="search__miss map-panel">No county matches “{query}”.</p>}
 
-        <nav className="crumbs" aria-label="Map location">
-          <button type="button" className="chip map-panel" onClick={onGoBayArea}>
-            Bay Area
-          </button>
-          {countyName && <span className="chip chip--active">› {countyName} County</span>}
-        </nav>
+        <div className="chip-row">
+          <nav className="crumbs" aria-label="Map location">
+            <button type="button" className="chip map-panel" onClick={onGoBayArea}>
+              Bay Area
+            </button>
+            {countyName && <span className="chip chip--active">› {countyName} County</span>}
+          </nav>
+          {onToggleCompanies && (
+            <button
+              type="button"
+              className={`chip map-panel chip--toggle${showCompanies ? ' is-on' : ''}`}
+              aria-pressed={showCompanies}
+              onClick={onToggleCompanies}
+              title="Show tech company headquarters and offices"
+            >
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true">
+                <path d="M4 21V5l8-3v19M12 21V9l8 3v9M2 21h20M7 8h2M7 12h2M7 16h2M15 14h2M15 17h2" />
+              </svg>
+              Tech companies
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="overlay overlay--recenter">
