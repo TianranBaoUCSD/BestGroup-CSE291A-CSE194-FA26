@@ -266,5 +266,125 @@
     "source": "https://www.wikidata.org/wiki/Q5203294",
     "note": "D-Wave Systems was founded in 1999 (in Burnaby, BC); year is the founding year, not when the Palo Alto office opened.",
     "basis": "founded"
+  },
+  "sec:1852131": {
+    "company": "Nextpower, Fremont (6200 Paseo Padre Pkwy)",
+    "year": 2013,
+    "confidence": "medium",
+    "source": "https://nextpower.com/company",
+    "note": "Inferred from founding year."
+  },
+  "sec:1506293": {
+    "company": "Pinterest, San Francisco (651 Brannan St)",
+    "year": 2012,
+    "confidence": "high",
+    "source": "https://www.businessinsider.com/pinterest-san-francisco-palo-alto-move-2012-7",
+    "note": "Moved from Palo Alto to SF in 2012"
+  },
+  "osm:node/11984289374": {
+    "company": "Replit, San Francisco (677 Harrison Street)",
+    "year": 2016,
+    "confidence": "high",
+    "source": "https://www.cnbc.com/2018/10/22/andreessen-horowitz-leads-4point5-million-seed-round-in-replit.html",
+    "note": "Founded in 2016 in SF, but has since moved in 2024 to Foster City"
+  },
+  "osm:node/1586562752": {
+    "company": "ABB Group, Mountain View (67 E Evelyn Ave)",
+    "year": 2013,
+    "confidence": "high",
+    "source": "https://www.abb.com/global/en/company/about/history/heritage-brands/los-gatos-research",
+    "note": "Acquired by ABB in 2013, announced via news article"
+  },
+  "osm:way/207907283": {
+    "company": "ASML, San Jose (80 West Tasman)",
+    "year": 2021,
+    "confidence": "high",
+    "source": "https://www.yolegroup.com/industry-news/asml-opens-new-state-of-the-art-rd-facility-in-silicon-valley/",
+    "note": "Announced by Yole group article"
+  },
+  "osm:node/11707451253": {
+    "company": "Asus, Fremont (48720 Kato Road)",
+    "year": 2012,
+    "confidence": "high",
+    "source": "https://www.bizprofile.net/ca/fremont/asus-computer-international-corporation",
+    "note": "ASUS business filing information"
+  },
+  "osm:node/3711066917": {
+    "company": "Accensure, San Jose (50 W San Fernando St)",
+    "year": 2008,
+    "confidence": "low",
+    "source": "https://www.superpages.com/san-jose-ca/bpp/accenture-11715794",
+    "note": "Seems to be closed as of 2026"
+  },
+  "osm:way/310940541": {
+    "company": "Amazon, Sunnyvale (1000 Enterprise Way)",
+    "year": 2026,
+    "confidence": "high",
+    "source": "https://theamericandeveloper.com/news/amazon-moffett-towers-sunnyvale-enterprise-way-lease/",
+    "note": "Moved into this building 3 years after Google moved out in 2023."
+  },
+  "osm:way/417918754": {
+    "company": "Amazon, Santa Clara (2795 Augustine Drive)",
+    "year": 2018,
+    "confidence": "low",
+    "source": "https://www.openstreetmap.org/way/417918754/history/4",
+    "note": "Based on building reviews and OpenStreetMap history"
+  },
+  "osm:way/206121443": {
+    "company": "Apple, Sunnyvale (480 Portero Ave)",
+    "year": 2016,
+    "confidence": "low",
+    "source": "https://www.google.com/maps/place/W+Maude+Ave+%26+Potrero+Ave,+Sunnyvale,+CA+94085/@37.3911002,-122.0369427,20a,75y,106.06h,85.88t/data=!3m8!1e1!3m6!1smzUdoi8WxjUZg1agSIBFkw!2e0!5s20161001T000000!6shttps:%2F%2Fstreetviewpixels-pa.clients6.google.com%2Fv1%2Fthumbnail%3Fcb_client%3Dmaps_sv.tactile%26w%3D900%26h%3D600%26pitch%3D4.117583759930625%26panoid%3DmzUdoi8WxjUZg1agSIBFkw%26yaw%3D106.05677693626022!7i13312!8i6656!4m6!3m5!1s0x808fb7aac858ed09:0x9db6daa8b44ebe71!8m2!3d37.3917166!4d-122.0367456!16s%2Fg%2F11gdx4ktxf!5m1!1e1?entry=ttu&g_ep=EgoyMDI2MTEzMC4wIKXMDSoASAFQAw%3D%3D",
+    "note": "Logo on window on Google Street View starts on Oct. 2016"
+  },
+  "node/9576810082": {
+    "company": "Apple, San Jose (2325 Orchard Pkway)",
+    "year": 2024,
+    "confidence": "low",
+    "source": "https://www.google.com/maps/place/2325+Orchard+Pkwy,+San+Jose,+CA+95131/@37.3781033,-121.9263599,10a,75y,177.3h,84.68t/data=!3m8!1e1!3m6!1sl0PHi2h-ZTG9X9dX6ZfyYg!2e0!5s20241001T000000!6shttps:%2F%2Fstreetviewpixels-pa.clients6.google.com%2Fv1%2Fthumbnail%3Fcb_client%3Dmaps_sv.tactile%26w%3D900%26h%3D600%26pitch%3D5.323303685800724%26panoid%3Dl0PHi2h-ZTG9X9dX6ZfyYg%26yaw%3D177.30289176331965!7i16384!8i8192!4m15!1m8!3m7!1s0x808fcbdcee111f47:0x3270358bf534ed3a!2sAtmel+Way,+San+Jose,+CA+95131!3b1!8m2!3d37.3773889!4d-121.9285136!16s%2Fg%2F1thd20x1!3m5!1s0x808fcbdd28830d07:0x664e8f88f16ea4ca!8m2!3d37.3772405!4d-121.9266359!16s%2Fg%2F11c1krbqn1!5m1!1e1?entry=ttu&g_ep=EgoyMDI2MTEzMC4wIKXMDSoASAFQAw%3D%3D",
+    "note": "Placard on google street view on Oct. 2024"
+  },
+  "osm:way/31486960": {
+    "company": "Atlassian, Mountain View (301 E Evelyn Ave)",
+    "year": 2020,
+    "confidence": "medium",
+    "source": "https://interiordesign.net/projects/atlassian-and-cannondesign-manage-a-california-growth-curve/",
+    "note": "Design company talking about Mountain View office design in 2020, Google Maps street view confirms 2022 at least"
+  },
+  "osm:way/99627013": {
+    "company": "Baidu, Sunnyvale (1195 Bordeaux Dr)",
+    "year": 2014,
+    "confidence": "medium",
+    "source": "https://www.yellowpages.com/sunnyvale-ca/mip/baidu-usa-505921146",
+    "note": "Yellowpages says 12 years in business as of 2026"
+  },
+  "osm:way/207145046": {
+    "company": "Boston Dynamics, Mountain View (599 Fairchild Drive)",
+    "year": 2013,
+    "confidence": "medium",
+    "source": "https://www.propertyshark.com/mason/Property/37883318/599-Fairchild-Dr-Mountain-View-CA-94043/",
+    "note": "Last sold in 2013, Boston Dynamics seems to have been operating in this building after this time."
+  },
+  "osm:node/12121209447": {
+    "company": "Cisco, San Jose (3098 Olsen Drive)",
+    "year": 2024,
+    "confidence": "high",
+    "source": "https://www.mercurynews.com/2024/11/12/san-jose-tech-cisco-santana-row-office-property-real-estate-jobs-work/",
+    "note": "Mercury News article"
+  },
+  "osm:way/54119625": {
+    "company": "Citrix Systems, Santa Clara (4988 Great America Parkway)",
+    "year": 1989,
+    "confidence": "medium",
+    "source": "https://www.superpages.com/santa-clara-ca/bpp/citrix-3234440",
+    "note": "Superpages lists it as being established in 1989"
+  },
+  "osm:way/31486940": {
+    "company": "Coursera, Mountain View (2440 West El Camino Real)",
+    "year": 2025,
+    "confidence": "medium",
+    "source": "https://www.google.com/maps/place/2440+W+El+Camino+Real,+Mountain+View,+CA+94040/@37.3986805,-122.1082993,27a,75y,73.63h,83.07t/data=!3m8!1e1!3m6!1sCIABIhCTJQcWwLDWSBRTtuYJHReW!2e10!5s20251018T000000!6shttps:%2F%2Flh3.googleusercontent.com%2Fgpms-cs-s%2FAM4Q-U9AeugKl1h25J9b64sNM-knExmCJXx5-p9RT62C1svcXaQuo8fEXf7S7CI_Zyy3x6iRKVU8P1Y1Vu3l1VlJQk5zERRQzn25K7xPhIYFAMUuDblPFn62m9eqpOsN5GZUO7SjvdArSaYH8Po%3Dw900-h600-k-no-pi6.933716629526472-ya57.832237173406554-ro0-fo100!7i7680!8i3840!4m6!3m5!1s0x808fb0981643ea41:0x13f0c558df68cded!8m2!3d37.3993029!4d-122.1077816!16s%2Fg%2F11bw3y3t31?entry=ttu&g_ep=EgoyMDI2MTEzMC4wIKXMDSoASAFQAw%3D%3D",
+    "note": "Google street view + SEC listings indicate a move within Mountain View"
   }
 }
+

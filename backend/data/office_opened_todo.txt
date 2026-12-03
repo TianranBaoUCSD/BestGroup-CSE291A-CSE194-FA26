@@ -2,34 +2,8 @@
 # Add each to office_opened.json as  "<ref>": {"company": ..., "year": ..., "confidence": ..., "source": url, "note": ...}
 # then run build_companies.py again.
 
-hq     Nextpower                        Fremont                sec:1852131
-hq     Pinterest                        San Francisco          sec:1506293
-hq     Replit                           San Francisco          osm:node/11984289374
-office ABB Group                        Mountain View          osm:node/1586562752
-office ABB Group                        San Jose               osm:way/38918695
-office ASML                             San Jose               osm:way/207907283
-office ASUS                             Fremont                osm:node/11707451253
-office AT&T                             San Francisco          osm:node/6371082979
-office Accenture                        San Jose               osm:node/3711066917
-office Amazon                           Sunnyvale              osm:way/310940541
-office Amazon                           Santa Clara            osm:way/417918754
-office Amazon                           Palo Alto              osm:node/13253156899
-office Apple                            Sunnyvale              osm:way/206121443
-office Apple                            Santa Clara            osm:node/11887604862
-office Apple                            Los Gatos              osm:node/2637755082
-office Apple                            Santa Clara            osm:node/8231962078
-office Apple                            San Jose               osm:node/9576810082
-office Atlassian                        Mountain View          osm:way/31486960
-office Baidu                            Sunnyvale              osm:way/99627013
-office Boston Dynamics                  Mountain View          osm:way/207145046
-office Broadcom                         San Jose               osm:node/4060544589
-office Broadcom                         Sunnyvale              osm:way/30827954
-office China Mobile                     Milpitas               osm:node/8667643356
-office Cisco                            San Jose               osm:node/12121209447
-office Citrix Systems                   Santa Clara            osm:way/54119625
-office Comcast                          Burlingame             osm:way/30403828
-office Comcast                          Palo Alto              osm:node/13417268164
-office Coursera                         Mountain View          osm:way/31486940
+office ABB Group                        San Jose               osm:way/38918695         ben's note: unable to find year established info
+office Amazon                           Palo Alto              osm:node/13253156899     ben's note: unable to find year established info
 office Flex                             San Jose               osm:way/116936501
 office General Dynamics                 San Jose               osm:way/219143537
 office Google                           Mountain View          osm:way/375019310
