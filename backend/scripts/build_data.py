@@ -2,6 +2,9 @@
 
 Writes:
   frontend/public/data/counties.geojson      county outlines (Census cartographic boundaries)
+  frontend/public/data/context.geojson       neighbouring counties, simplified (map backdrop)
+  frontend/public/data/roads.geojson         freeways and state highways, with route-shield spots
+  frontend/public/data/places.geojson        city and CDP outlines (e.g. Stanford), with label spots
   frontend/public/data/subdivisions.geojson  county subdivisions (Census "CCDs")
   backend/data/metrics.csv                   housing + demographic metrics by GEOID and year
 
@@ -31,11 +34,14 @@ import argparse
 import csv
 import io
 import json
+import math
 import os
+import re
 import sys
 import urllib.parse
 import urllib.request
 import zipfile
+from collections import defaultdict
 from pathlib import Path
 
 try:
@@ -62,6 +68,20 @@ COUNTIES = {
 GEO_VINTAGE = 2023
 COUSUB_URL = f"https://www2.census.gov/geo/tiger/GENZ{GEO_VINTAGE}/shp/cb_{GEO_VINTAGE}_{STATE}_cousub_500k.zip"
 COUNTY_URL = f"https://www2.census.gov/geo/tiger/GENZ{GEO_VINTAGE}/shp/cb_{GEO_VINTAGE}_us_county_500k.zip"
+
+# Neighbouring counties (any state) touching this box are drawn as grey backdrop on the map.
+# It must cover everything the map can pan to; see PAN_BOUNDS in frontend/src/constants.js.
+CONTEXT_BBOX = (-124.8, 35.9, -119.6, 40.0)  # west, south, east, north
+CONTEXT_TOLERANCE = 0.002  # degrees (~200 m): backdrop only, so it can be coarser
+
+# Highways (TIGER/Line primary + secondary roads) and city/place outlines drawn over the counties.
+ROADS_URL = f"https://www2.census.gov/geo/tiger/TIGER{GEO_VINTAGE}/PRISECROADS/tl_{GEO_VINTAGE}_{STATE}_prisecroads.zip"
+PLACE_URL = f"https://www2.census.gov/geo/tiger/GENZ{GEO_VINTAGE}/shp/cb_{GEO_VINTAGE}_{STATE}_place_500k.zip"
+ROAD_TOLERANCE = 0.0002  # degrees (~20 m)
+PLACE_TOLERANCE = 0.0005  # ~50 m
+SHIELD_SPACING = 0.08  # degrees between candidate route-shield spots along a highway
+ROUTE_RE = re.compile(r"^(?:I-|US Hwy|State (?:Rte|Hwy)) ?(\d+)$")  # "I- 280", "US Hwy 101", "State Rte 92"
+ROUTE_PREFIX = {"I": "I-", "U": "US-", "S": "SR-"}
 
 ACS_YEARS = list(range(2009, 2025))  # 5-year ACS; extend when new releases come out
 ACS_VARS = [
@@ -138,17 +158,293 @@ def read_zipped_shapefile(url: str):
         yield dict(zip(fields, sr.record)), sr.shape.__geo_interface__
 
 
-def build_geo() -> None:
+def polygons(geom: dict) -> list:
+    """A Polygon or MultiPolygon's coordinates as a list of polygons (each a list of rings)."""
+    return [geom["coordinates"]] if geom["type"] == "Polygon" else geom["coordinates"]
+
+
+def bbox_intersects(geom: dict, box: tuple[float, float, float, float]) -> bool:
+    xs = [p[0] for poly in polygons(geom) for p in poly[0]]
+    ys = [p[1] for poly in polygons(geom) for p in poly[0]]
+    west, south, east, north = box
+    return min(xs) <= east and max(xs) >= west and min(ys) <= north and max(ys) >= south
+
+
+def bbox_of(features: list[dict], margin: float = 0.0) -> tuple[float, float, float, float]:
+    """(west, south, east, north) of the features' outer rings."""
+    pts = [p for f in features for poly in polygons(f["geometry"]) for p in poly[0]]
+    xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+    return min(xs) - margin, min(ys) - margin, max(xs) + margin, max(ys) + margin
+
+
+def douglas_peucker(pts: list[tuple], tol: float) -> list[tuple]:
+    """Simplify an open polyline, always keeping both ends."""
+    def dist(p, a, b):
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        if dx == dy == 0:
+            return ((p[0] - a[0]) ** 2 + (p[1] - a[1]) ** 2) ** 0.5
+        return abs(dy * (p[0] - a[0]) - dx * (p[1] - a[1])) / (dx * dx + dy * dy) ** 0.5
+
+    keep = [False] * len(pts)
+    keep[0] = keep[-1] = True
+    stack = [(0, len(pts) - 1)]
+    while stack:
+        a, b = stack.pop()
+        dmax, imax = 0.0, -1
+        for i in range(a + 1, b):
+            d = dist(pts[i], pts[a], pts[b])
+            if d > dmax:
+                dmax, imax = d, i
+        if dmax > tol:
+            keep[imax] = True
+            stack += [(a, imax), (imax, b)]
+    return [p for p, k in zip(pts, keep) if k]
+
+
+def simplify_shared(features: list[dict], fixed: set[tuple], tol: float) -> None:
+    """Douglas–Peucker every ring of `features` in place without opening gaps between neighbours.
+
+    A vertex stays put if it is in `fixed` or if the set of rings using it changes there
+    (the end of a shared border). Only the runs between those vertices are simplified, and a
+    shared run is the same list of points in both rings, so both sides simplify identically.
+    """
+    rings = [ring for f in features for poly in polygons(f["geometry"]) for ring in poly]
+    owners: dict[tuple, set[int]] = defaultdict(set)
+    for i, ring in enumerate(rings):
+        for p in ring:
+            owners[tuple(p)].add(i)
+
+    def simplify_ring(ring):
+        pts = [tuple(p) for p in ring[:-1]]  # drop the closing point
+        n = len(pts)
+        pinned = [
+            i for i, p in enumerate(pts)
+            if p in fixed or owners[p] != owners[pts[i - 1]] or owners[p] != owners[pts[(i + 1) % n]]
+        ]
+        if not pinned:  # an island, or a coast-only ring
+            far = max(range(n), key=lambda i: (pts[i][0] - pts[0][0]) ** 2 + (pts[i][1] - pts[0][1]) ** 2)
+            pinned = [0, far] if far else [0]
+        out = []
+        for a, b in zip(pinned, pinned[1:] + [pinned[0] + n]):
+            out += douglas_peucker([pts[i % n] for i in range(a, b + 1)], tol)[:-1]
+        out.append(out[0])
+        return out if len(out) >= 4 else None
+
+    for f in features:
+        polys = []
+        for poly in polygons(f["geometry"]):
+            outer, *holes = [simplify_ring(r) for r in poly]
+            if outer:  # tiny islands collapse to nothing; drop them
+                polys.append([outer, *(h for h in holes if h)])
+        f["geometry"] = (
+            {"type": "Polygon", "coordinates": polys[0]}
+            if len(polys) == 1
+            else {"type": "MultiPolygon", "coordinates": polys}
+        )
+
+
+class PointInPolygons:
+    """Point-in-polygon test against many non-overlapping polygons at once.
+
+    Even-odd ray casting over every ring together: a border shared by two polygons is
+    crossed twice (out of one, into the other), so the answer is "inside any of them".
+    Edges are bucketed by latitude so each test only looks at a few dozen of them.
+    """
+
+    BAND = 0.01
+
+    def __init__(self, features: list[dict]):
+        self.bands: dict[int, list[tuple]] = defaultdict(list)
+        for f in features:
+            for poly in polygons(f["geometry"]):
+                for ring in poly:
+                    for (x1, y1), (x2, y2) in zip(ring, ring[1:]):
+                        for b in range(int(min(y1, y2) // self.BAND), int(max(y1, y2) // self.BAND) + 1):
+                            self.bands[b].append((x1, y1, x2, y2))
+
+    def __contains__(self, point) -> bool:
+        x, y = point
+        inside = False
+        for x1, y1, x2, y2 in self.bands.get(int(y // self.BAND), ()):
+            if (y1 > y) != (y2 > y) and x < x1 + (y - y1) * (x2 - x1) / (y2 - y1):
+                inside = not inside
+        return inside
+
+
+def ring_area(ring) -> float:
+    return sum(ring[i][0] * ring[i + 1][1] - ring[i + 1][0] * ring[i][1] for i in range(len(ring) - 1)) / 2
+
+
+def label_point(geom: dict) -> list[float]:
+    """Roughly the point inside a polygon farthest from its edge: where its name fits best."""
+    ring = max((poly[0] for poly in polygons(geom)), key=lambda r: abs(ring_area(r)))
+    kx = math.cos(math.radians(ring[0][1]))  # degrees of longitude are shorter
+    inside = PointInPolygons([{"geometry": {"type": "Polygon", "coordinates": [ring]}}])
+
+    def clearance(x, y):
+        best = math.inf
+        for (x1, y1), (x2, y2) in zip(ring, ring[1:]):
+            dx, dy = (x2 - x1) * kx, y2 - y1
+            px, py = (x - x1) * kx, y - y1
+            t = max(0.0, min(1.0, (px * dx + py * dy) / (dx * dx + dy * dy or 1)))
+            best = min(best, math.hypot(px - t * dx, py - t * dy))
+        return best
+
+    xs, ys = [p[0] for p in ring], [p[1] for p in ring]
+    x0, y0, w, h = min(xs), min(ys), max(xs) - min(xs), max(ys) - min(ys)
+    best = (-1.0, (x0 + w / 2, y0 + h / 2))
+    for _ in range(2):  # a coarse grid over the polygon, then a finer one around the winner
+        n = 12
+        for i in range(n + 1):
+            for j in range(n + 1):
+                p = (x0 + w * i / n, y0 + h * j / n)
+                if p in inside and (c := clearance(*p)) > best[0]:
+                    best = (c, p)
+        cx, cy = best[1]
+        w, h = w / 4, h / 4
+        x0, y0 = cx - w / 2, cy - h / 2
+    return [round(best[1][0], 5), round(best[1][1], 5)]
+
+
+def write_geojson(fname: str, feats: list[dict]) -> None:
+    path = GEO_OUT / fname
+    path.write_text(json.dumps({"type": "FeatureCollection", "features": feats}, separators=(",", ":")))
+    print(f"  wrote {path.relative_to(ROOT)} ({len(feats)} features, {path.stat().st_size // 1024} KB)")
+
+
+def build_counties() -> tuple[list[dict], list[dict]]:
+    """The nine counties at full detail, plus a simplified ring of neighbours drawn as backdrop."""
     GEO_OUT.mkdir(parents=True, exist_ok=True)
 
-    counties = []
+    counties, context = [], []
     for props, geom in read_zipped_shapefile(COUNTY_URL):
+        geom = {"type": geom["type"], "coordinates": round_coords(geom["coordinates"])}
         if props["STATEFP"] == STATE and props["COUNTYFP"] in COUNTIES:
             counties.append({
                 "type": "Feature",
                 "properties": {"geoid": props["GEOID"], "name": COUNTIES[props["COUNTYFP"]]},
-                "geometry": {"type": geom["type"], "coordinates": round_coords(geom["coordinates"])},
+                "geometry": geom,
             })
+        elif bbox_intersects(geom, CONTEXT_BBOX):
+            context.append({
+                "type": "Feature",
+                "properties": {"geoid": props["GEOID"], "name": props["NAME"], "state": props["STUSPS"]},
+                "geometry": geom,
+            })
+
+    # Borders shared with the nine counties stay at full detail so the two files meet exactly.
+    bay_vertices = {tuple(p) for f in counties for poly in polygons(f["geometry"]) for ring in poly for p in ring}
+    simplify_shared(context, fixed=bay_vertices, tol=CONTEXT_TOLERANCE)
+
+    write_geojson("counties.geojson", counties)
+    write_geojson("context.geojson", context)
+    return counties, context
+
+
+def build_roads(counties: list[dict], context: list[dict]) -> None:
+    """Freeways and state highways in the nine counties, bridges included, plus route-shield spots.
+
+    The map draws the grey neighbouring counties on top of the roads, so roads only need to
+    reach a little past the region's edge; everything deeper inside a neighbour is dropped.
+    """
+    region = PointInPolygons(counties)
+    neighbours = PointInPolygons(context)
+    west, south, east, north = bbox_of(counties, margin=0.05)
+
+    cell = 0.02
+    open_cell: dict[tuple[int, int], bool] = {}  # cell centre is in the region or on the water
+
+    def keep(p) -> bool:
+        cx, cy = int(p[0] // cell), int(p[1] // cell)
+        for c in ((cx + dx, cy + dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1)):
+            if c not in open_cell:
+                open_cell[c] = ((c[0] + 0.5) * cell, (c[1] + 0.5) * cell) not in neighbours
+            if open_cell[c]:
+                return True
+        return False
+
+    lines: dict[tuple, list] = defaultdict(list)  # (class, route) -> simplified lines
+    route_points: dict[str, list] = defaultdict(list)
+    for props, geom in read_zipped_shapefile(ROADS_URL):
+        mtfcc, rttyp = props["MTFCC"], props["RTTYP"]
+        if mtfcc == "S1100":
+            cls = "freeway"
+        elif mtfcc == "S1200" and rttyp in ROUTE_PREFIX:
+            cls = "highway"
+        else:
+            continue
+        parts = [geom["coordinates"]] if geom["type"] == "LineString" else geom["coordinates"]
+        m = ROUTE_RE.match(props["FULLNAME"]) if rttyp in ROUTE_PREFIX else None
+        route = ROUTE_PREFIX[rttyp] + m.group(1) if m else None
+        for part in parts:
+            if not any(west <= x <= east and south <= y <= north for x, y in part):
+                continue
+            run = []
+            for p in part:
+                if keep(p):
+                    run.append(tuple(p))
+                    continue
+                if len(run) > 1:
+                    lines[cls, route].append(douglas_peucker(run, ROAD_TOLERANCE))
+                run = []
+            if len(run) > 1:
+                lines[cls, route].append(douglas_peucker(run, ROAD_TOLERANCE))
+            if route:
+                route_points[route] += part
+
+    feats = [
+        {
+            "type": "Feature",
+            "properties": {"class": cls, "route": route},
+            "geometry": {"type": "MultiLineString", "coordinates": round_coords(ls)},
+        }
+        for (cls, route), ls in sorted(lines.items(), key=lambda kv: (kv[0][0], kv[0][1] or ""))
+    ]
+    # Shield spots: the vertex nearest the centre of each grid cell the route passes through.
+    for route, pts in sorted(route_points.items()):
+        best: dict[tuple[int, int], tuple] = {}
+        for x, y in pts:
+            c = (int(x // SHIELD_SPACING), int(y // SHIELD_SPACING))
+            d = (x - (c[0] + 0.5) * SHIELD_SPACING) ** 2 + (y - (c[1] + 0.5) * SHIELD_SPACING) ** 2
+            if c not in best or d < best[c][0]:
+                best[c] = (d, (x, y))
+        for _, p in sorted(best.values(), key=lambda v: (v[1][1], v[1][0])):
+            if p in region:
+                feats.append({
+                    "type": "Feature",
+                    "properties": {"shield": route},
+                    "geometry": {"type": "Point", "coordinates": round_coords(p)},
+                })
+    write_geojson("roads.geojson", feats)
+
+
+def build_places(counties: list[dict]) -> None:
+    """City and CDP outlines (Stanford is a CDP) in the nine counties, with a spot for each name."""
+    region = PointInPolygons(counties)
+    box = bbox_of(counties)
+    feats = []
+    for props, geom in read_zipped_shapefile(PLACE_URL):
+        if not bbox_intersects(geom, box):
+            continue
+        geom = {"type": geom["type"], "coordinates": round_coords(geom["coordinates"])}
+        at = label_point(geom)
+        if at not in region:
+            continue
+        feats.append({
+            "type": "Feature",
+            "properties": {
+                "name": props["NAME"],
+                "kind": "cdp" if props["LSAD"] == "57" else "city",  # 25 city, 43 town, 57 CDP
+                "label": at,
+            },
+            "geometry": geom,
+        })
+    simplify_shared(feats, fixed=set(), tol=PLACE_TOLERANCE)
+    write_geojson("places.geojson", feats)
+
+
+def build_subdivisions() -> None:
+    GEO_OUT.mkdir(parents=True, exist_ok=True)
 
     subs = []
     for props, geom in read_zipped_shapefile(COUSUB_URL):
@@ -164,11 +460,14 @@ def build_geo() -> None:
                 },
                 "geometry": {"type": geom["type"], "coordinates": round_coords(geom["coordinates"])},
             })
+    write_geojson("subdivisions.geojson", subs)
 
-    for fname, feats in (("counties.geojson", counties), ("subdivisions.geojson", subs)):
-        path = GEO_OUT / fname
-        path.write_text(json.dumps({"type": "FeatureCollection", "features": feats}, separators=(",", ":")))
-        print(f"  wrote {path.relative_to(ROOT)} ({len(feats)} features)")
+
+def build_geo() -> None:
+    counties, context = build_counties()
+    build_roads(counties, context)
+    build_places(counties)
+    build_subdivisions()
 
 
 # ----------------------------------------------------------------------------- metrics

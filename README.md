@@ -5,7 +5,7 @@ counties from 2000 to 2026.
 
 ```
 cse194/
-├── frontend/   React (Vite) + Leaflet map, year slider, Housing/Demographics switch
+├── frontend/   React (Vite) + SVG map (d3-geo), year slider, Housing/Demographics switch
 └── backend/    FastAPI + PostgreSQL service that serves metrics by county and year
 ```
 
@@ -22,8 +22,22 @@ python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements-dev.txt
 alembic upgrade head                 # create the tables
 python scripts/load_data.py          # load /data into them
-uvicorn app.main:app --reload --port 8000
+python scripts/export_api.py         # write the snapshot into frontend/public/data/api
 ```
+
+The map's geometry is already in `frontend/public/data`. To rebuild it (needs internet; run from the project root):
+
+```bash
+python backend/scripts/build_data.py --skip-data   # county, road and city outlines (U.S. Census Bureau)
+python backend/scripts/build_companies.py          # tech company HQs, offices + logos (SEC EDGAR, Wikidata, OpenStreetMap)
+```
+
+Each company point keeps the records it came from in `properties.refs` (`sec:<CIK>`, `wd:<Q-id>`,
+`osm:<type>/<id>`). Each company shows on the map from the year it opened: a headquarters from its
+founding year (Wikidata), an office from the researched year in `backend/data/office_opened.json`
+(with source and confidence). Offices with no year yet are hidden; `backend/data/office_opened_todo.txt`
+lists them. A headquarters with no public street address sits at its city's center
+(`approx: true`, drawn with a dashed ring).
 
 **2. Frontend** (Node 18+), in a second terminal
 
@@ -33,15 +47,14 @@ npm install
 npm run dev          # http://localhost:5173
 ```
 
-The frontend proxies `/api/*` to `localhost:8000`. If the API isn't up yet or the database
-is empty, the page keeps retrying (1s, 2s, 4s … up to every 30s) and fills in once it can.
+The frontend reads static JSON from `frontend/public/data/api/`; it does not require a running API or database. Run the exporter after loading data and commit the generated files before building and deploying the site. See `backend/EXPORT.md` for details.
 
 The map shows the nine counties, shaded by the metric picked in the legend
 (red for Housing, brown for Demographics). Click a county to zoom in and see its
 figures in the side panel.
 
 The year slider only offers years the database has for the metric coloring the map
-(worked out from `/api/metrics` at startup). Years with no data are skipped (a `//` mark
+(worked out from the exported metrics at startup). Years with no data are skipped (a `//` mark
 shows where), switching to a metric without the current year jumps to its earliest
 year, and metrics with no data at all are hidden.
 

@@ -1,0 +1,390 @@
+{
+  "_about": "Year each office opened, researched by hand because no free dataset has it. Keyed by the record in companies.geojson properties.refs (osm:way/123, wd:Q123). confidence: high = a dated source says it opened/moved in that year; medium = inferred from a completion or lease/acquisition date; low = sources disagree. build_companies.py reads this file; entries here override the company's founding year.",
+  "osm:way/37058446": {
+    "company": "IBM Almaden Research Center, San Jose",
+    "year": 1986,
+    "confidence": "high",
+    "source": "https://pcad.lib.washington.edu/building/17813",
+    "note": "Built 1983-1986. IBM moved staff out in 2025."
+  },
+  "osm:way/660087467": {
+    "company": "Amazon Web Services, East Palo Alto (2100 University Ave)",
+    "year": 2017,
+    "confidence": "medium",
+    "source": "https://www.sightlinecommercial.com/projects/amazon-university",
+    "note": "Sightline lists completion Sept 2017; Connect CRE says the building finished Q4 2016. Amazon leased all of it."
+  },
+  "osm:node/11612234488": {
+    "company": "LinkedIn, San Francisco (222 Second St)",
+    "year": 2016,
+    "confidence": "high",
+    "source": "https://preview-prod.w.sfchronicle.com/business/article/LinkedIn-s-new-SF-home-a-26-story-skyscraper-6889635.php",
+    "note": "Lease signed April 2014 while under construction; moved in 2016."
+  },
+  "osm:relation/6040927": {
+    "company": "Microsoft Silicon Valley Campus, Mountain View",
+    "year": 1999,
+    "confidence": "medium",
+    "source": "https://news.microsoft.com/1998/08/06/microsoft-announces-new-silicon-valley-campus/",
+    "note": "Announced Aug 1998, opened Oct 1999 per press coverage; rebuilt and reopened 2022."
+  },
+  "osm:way/232396516": {
+    "company": "Tesla, Palo Alto (3500 Deer Creek Rd)",
+    "year": 2009,
+    "confidence": "high",
+    "source": "https://stanfordresearchpark.com/articles/success-story-tesla/",
+    "note": "Tesla's first Stanford Research Park site and headquarters until 2021."
+  },
+  "osm:way/288283062": {
+    "company": "Tesla Factory, Fremont",
+    "year": 2010,
+    "confidence": "high",
+    "source": "https://www.cbsnews.com/sanfrancisco/news/tesla-celebrates-opening-of-fremont-factory",
+    "note": "Tesla took the former NUMMI plant in Oct 2010 (it opened as a GM plant in 1962)."
+  },
+  "osm:way/35669418": {
+    "company": "Oracle, Santa Clara (former Sun campus)",
+    "year": 2010,
+    "confidence": "medium",
+    "source": "https://en.wikipedia.org/wiki/Agnews_Developmental_Center",
+    "note": "Campus built by Sun Microsystems from ~1997-2000; Oracle since acquiring Sun in 2010."
+  },
+  "osm:way/211118823": {
+    "company": "Adobe, San Francisco (601 Townsend St)",
+    "year": 2005,
+    "confidence": "medium",
+    "source": "https://www.dexigner.com/news/27550",
+    "note": "Macromedia's office; Adobe took it over with the Macromedia acquisition at the end of 2005 (one source says 2007)."
+  },
+  "osm:node/6776263386": {
+    "company": "Google, San Francisco (1 Market St, Landmark)",
+    "year": 2018,
+    "confidence": "low",
+    "source": "https://preview-prod.w.sfchronicle.com/business/article/Google-signs-massive-SF-office-lease-at-former-13378857.php",
+    "note": "Google's lease of the Landmark building, 2018. Its larger Spear Tower space at the same address was a different lease."
+  },
+  "osm:node/12224176411": {
+    "company": "Meta, San Francisco (250 Howard St, Park Tower)",
+    "year": 2019,
+    "confidence": "low",
+    "source": "https://therealdeal.com/sanfrancisco/2023/01/20/meta-platforms-to-unload-435k-sf-of-offices-in-san-francisco",
+    "note": "Tower completed and leased 2018; a 2023 report says the lease began just before the pandemic."
+  },
+  "osm:node/3534518050": {
+    "company": "Google (Apigee), San Jose",
+    "year": 2016,
+    "confidence": "medium",
+    "source": "https://www.eweek.com/cloud/google-now-a-major-api-player-with-closing-of-apigee-deal/",
+    "note": "Google completed its acquisition of San Jose-based Apigee in Nov 2016."
+  },
+  "osm:node/11887601833": {
+    "company": "Meta, Mountain View (401 San Antonio Rd)",
+    "year": 2018,
+    "confidence": "low",
+    "source": "https://n2v.mv-voice.com/square/2018/03/02/facebook-reportedly-expanding-in-mountain-view",
+    "note": "Lease reported March 2018; move-in date not found."
+  },
+  "osm:node/10859130858": {
+    "company": "Yahoo, San Francisco (110 5th St)",
+    "year": 2013,
+    "confidence": "medium",
+    "source": "https://www.kqed.org/news/105437/yahoo-to-move-into-chronicle-building-as-tech-office-grab-in-s-f-intensifies",
+    "note": "Moved into the Chronicle building in 2013; lease ended 2023."
+  },
+  "osm:way/1313404729": {
+    "company": "Google, Sunnyvale (Caribbean campus, Moffett Park)",
+    "year": 2026,
+    "confidence": "low",
+    "source": "https://therealdeal.com/san-francisco/2026/02/26/google-cloud-exits-jay-paul-offices-for-massive-campus-lease",
+    "note": "Google Cloud was due to move in around March 2026; Google has other, older Moffett Park buildings."
+  },
+  "osm:way/207907280": {
+    "company": "Google, San Jose (Tasman campus)",
+    "year": 2023,
+    "confidence": "medium",
+    "source": "https://www.pressreader.com/usa/santa-cruz-sentinel/20230516/281621014688152",
+    "note": "Bought from Cisco in 2020; reported occupied in May 2023."
+  },
+  "osm:way/507749022": {
+    "company": "X (Twitter), San Francisco (1355 Market St)",
+    "year": 2012,
+    "confidence": "high",
+    "source": "https://cbsnews.com/sanfrancisco/news/photos-give-look-inside-twitters-plush-new-sf-headquarters",
+    "note": "Twitter moved in June 2012; renamed X in 2023."
+  },
+  "osm:way/232396522": {
+    "company": "VMware, Palo Alto (Promontory campus)",
+    "year": 2007,
+    "confidence": "medium",
+    "source": "https://www.eweek.com/networking/vmware-s-new-campus-overlooks-emc/",
+    "note": "Moved into the new campus in summer 2007; Broadcom owns it since 2023."
+  },
+  "osm:way/23719399": {
+    "company": "Oracle, Redwood City (Redwood Shores)",
+    "year": 1989,
+    "confidence": "medium",
+    "source": "https://en.wikipedia.org/wiki/Redwood_Shores",
+    "note": "Moved its headquarters here in 1989; campus completed 1995; headquarters left for Texas in 2020."
+  },
+  "osm:relation/3120353": {
+    "company": "Xerox PARC, Palo Alto (3333 Coyote Hill Rd)",
+    "year": 1975,
+    "confidence": "medium",
+    "source": "https://wikipedia.com/wiki/Xerox_PARC",
+    "note": "PARC founded 1970 in a nearby building; main building at 3333 Coyote Hill opened March 1975."
+  },
+  "osm:way/371980004": {
+    "company": "Samsung Research America, Mountain View",
+    "year": 2015,
+    "confidence": "medium",
+    "source": "https://news.samsung.com/global/research-at-the-core-of-samsung-research-americas-new-mountain-view-campus",
+    "note": "Groundbreaking Oct 2013; in use by Sept 2015."
+  },
+  "osm:node/5423606821": {
+    "company": "Wix, San Francisco (Mission Bay)",
+    "year": 2014,
+    "confidence": "high",
+    "source": "https://www.globenewswire.com/news-release/2014/09/10/665006/29041/en/Wix-com-Opens-New-San-Francisco-Office-With-Developers-Lounge.html",
+    "note": "Opened Sept 2014 at 500 Terry A. Francois Blvd; Wix's first SF office dates from 2010."
+  },
+  "osm:way/166913850": {
+    "company": "Mozilla, Mountain View (331 E Evelyn Ave)",
+    "year": 2014,
+    "confidence": "high",
+    "source": "https://wiki.mozilla.org/MV",
+    "note": "Moved in March 2014; Mozilla left this office in 2021."
+  },
+  "osm:node/6496133413": {
+    "company": "Autodesk, San Rafael (3900 Civic Center Dr)",
+    "year": 2020,
+    "confidence": "low",
+    "source": "https://www.northbaybusinessjournal.com/article/article/autodesk-scales-back-its-marin-county-san-francisco-offices-as-employees-p/",
+    "note": "Lease began early 2020; closed January 2022 (a separate building from Autodesk's old 111 McInnis HQ)."
+  },
+  "osm:way/467093399": {
+    "company": "Tencent, Palo Alto (2747 Park Blvd)",
+    "year": 2011,
+    "confidence": "low",
+    "source": "https://clickz.com/?p=46612",
+    "note": "Tencent's first Palo Alto offices reported in late 2011; this address is not named."
+  },
+  "osm:way/211483902": {
+    "company": "Apple, Sunnyvale (960 Kifer Rd)",
+    "year": 2015,
+    "confidence": "low",
+    "source": "https://www.macrumors.com/2016/03/01/apple-industrial-building-lease-apple-car/",
+    "note": "Lease signed Nov 2015, reported March 2016; occupancy date not stated."
+  },
+  "osm:way/1222049476": {
+    "company": "Nokia, Sunnyvale (520 Almanor Ave)",
+    "year": 2020,
+    "confidence": "medium",
+    "source": "https://loopnet.com/Listing/520-Almanor-Ave-Sunnyvale-CA/18401825",
+    "note": "Building completed Q4 2020; Nokia's lease was signed in 2018 before it was finished."
+  },
+  "osm:node/6474437516": {
+    "company": "Oracle, Pleasanton (5805 Owens Dr)",
+    "year": 2004,
+    "confidence": "medium",
+    "source": "https://www.hacienda.org/news-events/hacienda-online/network/2016/december/a-history-of-park-development-as-seen-in-hacienda-network",
+    "note": "Built as the PeopleSoft campus (opened 1998); Oracle since acquiring PeopleSoft in 2004."
+  },
+  "osm:node/14127542201": {
+    "company": "Uber, Sunnyvale (190 Mathilda Pl)",
+    "year": 2019,
+    "confidence": "low",
+    "source": "https://kidder.com/news/2019/06/uber-creates-big-silicon-valley-hub-with-downtown-sunnyvale-lease",
+    "note": "Lease signed June 2019 (formerly Broadcom's building); opening date not stated."
+  },
+  "osm:node/5461153628": {
+    "company": "AT&T Foundry, Palo Alto",
+    "year": 2011,
+    "confidence": "high",
+    "source": "https://www.engadget.com/2011-09-15-atandt-foundry-innovation-center-opens-its-doors-in-palo-alto-to-h.html",
+    "note": "Opened Sept 14, 2011."
+  },
+  "osm:node/5753077821": {
+    "company": "Bosch Research and Technology Center, Sunnyvale (384 Santa Trinita Ave)",
+    "year": 2017,
+    "confidence": "medium",
+    "source": "https://globest.com/2017/05/03/year-end-move-consolidates-300-tech-workers",
+    "note": "Moved from Palo Alto (where it began in 1999) by the end of 2017."
+  },
+  "osm:way/232276161": {
+    "company": "Visa, Palo Alto (385 Sherman Ave)",
+    "year": 2016,
+    "confidence": "high",
+    "source": "https://usa.visa.com/about-visa/newsroom/press-releases.releaseId.10631.html",
+    "note": "Announced July 2016, opened November 2016; Visa began subleasing it in 2023."
+  },
+  "osm:node/9863255454": {
+    "company": "ByteDance, San Jose (1199 Coleman Ave)",
+    "year": 2023,
+    "confidence": "medium",
+    "source": "https://www.pressreader.com/usa/the-mercury-news/20230131/282102050814747",
+    "note": "Sublease from Yahoo signed Sept 2022; Mercury News reported the move-in in Jan 2023."
+  },
+  "osm:way/98683097": {
+    "company": "Rakuten, San Mateo (900 Concar Dr)",
+    "year": 2015,
+    "confidence": "medium",
+    "source": "https://global.rakuten.com/corp/innovation/rnn/2016/0908",
+    "note": "Rakuten Crimson House West opened in 2015; this is one of its buildings."
+  },
+  "osm:way/501508395": {
+    "company": "Hewlett Packard Enterprise, San Jose (6280 America Center Dr)",
+    "year": 2019,
+    "confidence": "high",
+    "source": "https://hpe.com/us/en/newsroom/blog-post/2019/05/new-digs-day-a-new-headquarters-for-a-new-chapter.html",
+    "note": "HPE moved its headquarters here in March 2019; the headquarters left for Texas in 2020."
+  },
+  "osm:node/11938015935": {
+    "company": "Zynga, San Mateo (Bay Meadows)",
+    "year": 2022,
+    "confidence": "high",
+    "source": "https://www.smdailyjournal.com/news/local/zynga-arrives-in-san-mateo/article_c8de4810-3aef-11ed-85f1-f3339ef82c60.html",
+    "note": "Opened Sept 22, 2022."
+  },
+  "osm:way/1011064056": {
+    "company": "Stripe, South San Francisco (354 Oyster Point Blvd)",
+    "year": 2021,
+    "confidence": "low",
+    "source": "https://sfist.com/2019/10/24/stripe-is-leaving-its-san-francisco-headquarters-for-south-san-francisco",
+    "note": "Move announced Oct 2019 with 2021 as the target; the actual move-in was not confirmed."
+  },
+  "osm:node/10080940263": {
+    "company": "Crunchyroll, San Francisco (444 Bush St)",
+    "year": 2022,
+    "confidence": "medium",
+    "source": "https://officesnapshots.com/2022/05/17/crunchyroll-offices-san-francisco/",
+    "note": "Office design completed April 2022."
+  },
+  "sec:1907982": {
+    "company": "D-Wave Quantum, Palo Alto (headquarters)",
+    "year": 1999,
+    "confidence": "medium",
+    "source": "https://www.wikidata.org/wiki/Q5203294",
+    "note": "D-Wave Systems was founded in 1999 (in Burnaby, BC); year is the founding year, not when the Palo Alto office opened.",
+    "basis": "founded"
+  },
+  "sec:1852131": {
+    "company": "Nextpower, Fremont (6200 Paseo Padre Pkwy)",
+    "year": 2013,
+    "confidence": "medium",
+    "source": "https://nextpower.com/company",
+    "note": "Inferred from founding year."
+  },
+  "sec:1506293": {
+    "company": "Pinterest, San Francisco (651 Brannan St)",
+    "year": 2012,
+    "confidence": "high",
+    "source": "https://www.businessinsider.com/pinterest-san-francisco-palo-alto-move-2012-7",
+    "note": "Moved from Palo Alto to SF in 2012"
+  },
+  "osm:node/11984289374": {
+    "company": "Replit, San Francisco (677 Harrison Street)",
+    "year": 2016,
+    "confidence": "high",
+    "source": "https://www.cnbc.com/2018/10/22/andreessen-horowitz-leads-4point5-million-seed-round-in-replit.html",
+    "note": "Founded in 2016 in SF, but has since moved in 2024 to Foster City"
+  },
+  "osm:node/1586562752": {
+    "company": "ABB Group, Mountain View (67 E Evelyn Ave)",
+    "year": 2013,
+    "confidence": "high",
+    "source": "https://www.abb.com/global/en/company/about/history/heritage-brands/los-gatos-research",
+    "note": "Acquired by ABB in 2013, announced via news article"
+  },
+  "osm:way/207907283": {
+    "company": "ASML, San Jose (80 West Tasman)",
+    "year": 2021,
+    "confidence": "high",
+    "source": "https://www.yolegroup.com/industry-news/asml-opens-new-state-of-the-art-rd-facility-in-silicon-valley/",
+    "note": "Announced by Yole group article"
+  },
+  "osm:node/11707451253": {
+    "company": "Asus, Fremont (48720 Kato Road)",
+    "year": 2012,
+    "confidence": "high",
+    "source": "https://www.bizprofile.net/ca/fremont/asus-computer-international-corporation",
+    "note": "ASUS business filing information"
+  },
+  "osm:node/3711066917": {
+    "company": "Accensure, San Jose (50 W San Fernando St)",
+    "year": 2008,
+    "confidence": "low",
+    "source": "https://www.superpages.com/san-jose-ca/bpp/accenture-11715794",
+    "note": "Seems to be closed as of 2026"
+  },
+  "osm:way/310940541": {
+    "company": "Amazon, Sunnyvale (1000 Enterprise Way)",
+    "year": 2026,
+    "confidence": "high",
+    "source": "https://theamericandeveloper.com/news/amazon-moffett-towers-sunnyvale-enterprise-way-lease/",
+    "note": "Moved into this building 3 years after Google moved out in 2023."
+  },
+  "osm:way/417918754": {
+    "company": "Amazon, Santa Clara (2795 Augustine Drive)",
+    "year": 2018,
+    "confidence": "low",
+    "source": "https://www.openstreetmap.org/way/417918754/history/4",
+    "note": "Based on building reviews and OpenStreetMap history"
+  },
+  "osm:way/206121443": {
+    "company": "Apple, Sunnyvale (480 Portero Ave)",
+    "year": 2016,
+    "confidence": "low",
+    "source": "https://www.google.com/maps/place/W+Maude+Ave+%26+Potrero+Ave,+Sunnyvale,+CA+94085/@37.3911002,-122.0369427,20a,75y,106.06h,85.88t/data=!3m8!1e1!3m6!1smzUdoi8WxjUZg1agSIBFkw!2e0!5s20161001T000000!6shttps:%2F%2Fstreetviewpixels-pa.clients6.google.com%2Fv1%2Fthumbnail%3Fcb_client%3Dmaps_sv.tactile%26w%3D900%26h%3D600%26pitch%3D4.117583759930625%26panoid%3DmzUdoi8WxjUZg1agSIBFkw%26yaw%3D106.05677693626022!7i13312!8i6656!4m6!3m5!1s0x808fb7aac858ed09:0x9db6daa8b44ebe71!8m2!3d37.3917166!4d-122.0367456!16s%2Fg%2F11gdx4ktxf!5m1!1e1?entry=ttu&g_ep=EgoyMDI2MTEzMC4wIKXMDSoASAFQAw%3D%3D",
+    "note": "Logo on window on Google Street View starts on Oct. 2016"
+  },
+  "node/9576810082": {
+    "company": "Apple, San Jose (2325 Orchard Pkway)",
+    "year": 2024,
+    "confidence": "low",
+    "source": "https://www.google.com/maps/place/2325+Orchard+Pkwy,+San+Jose,+CA+95131/@37.3781033,-121.9263599,10a,75y,177.3h,84.68t/data=!3m8!1e1!3m6!1sl0PHi2h-ZTG9X9dX6ZfyYg!2e0!5s20241001T000000!6shttps:%2F%2Fstreetviewpixels-pa.clients6.google.com%2Fv1%2Fthumbnail%3Fcb_client%3Dmaps_sv.tactile%26w%3D900%26h%3D600%26pitch%3D5.323303685800724%26panoid%3Dl0PHi2h-ZTG9X9dX6ZfyYg%26yaw%3D177.30289176331965!7i16384!8i8192!4m15!1m8!3m7!1s0x808fcbdcee111f47:0x3270358bf534ed3a!2sAtmel+Way,+San+Jose,+CA+95131!3b1!8m2!3d37.3773889!4d-121.9285136!16s%2Fg%2F1thd20x1!3m5!1s0x808fcbdd28830d07:0x664e8f88f16ea4ca!8m2!3d37.3772405!4d-121.9266359!16s%2Fg%2F11c1krbqn1!5m1!1e1?entry=ttu&g_ep=EgoyMDI2MTEzMC4wIKXMDSoASAFQAw%3D%3D",
+    "note": "Placard on google street view on Oct. 2024"
+  },
+  "osm:way/31486960": {
+    "company": "Atlassian, Mountain View (301 E Evelyn Ave)",
+    "year": 2020,
+    "confidence": "medium",
+    "source": "https://interiordesign.net/projects/atlassian-and-cannondesign-manage-a-california-growth-curve/",
+    "note": "Design company talking about Mountain View office design in 2020, Google Maps street view confirms 2022 at least"
+  },
+  "osm:way/99627013": {
+    "company": "Baidu, Sunnyvale (1195 Bordeaux Dr)",
+    "year": 2014,
+    "confidence": "medium",
+    "source": "https://www.yellowpages.com/sunnyvale-ca/mip/baidu-usa-505921146",
+    "note": "Yellowpages says 12 years in business as of 2026"
+  },
+  "osm:way/207145046": {
+    "company": "Boston Dynamics, Mountain View (599 Fairchild Drive)",
+    "year": 2013,
+    "confidence": "medium",
+    "source": "https://www.propertyshark.com/mason/Property/37883318/599-Fairchild-Dr-Mountain-View-CA-94043/",
+    "note": "Last sold in 2013, Boston Dynamics seems to have been operating in this building after this time."
+  },
+  "osm:node/12121209447": {
+    "company": "Cisco, San Jose (3098 Olsen Drive)",
+    "year": 2024,
+    "confidence": "high",
+    "source": "https://www.mercurynews.com/2024/11/12/san-jose-tech-cisco-santana-row-office-property-real-estate-jobs-work/",
+    "note": "Mercury News article"
+  },
+  "osm:way/54119625": {
+    "company": "Citrix Systems, Santa Clara (4988 Great America Parkway)",
+    "year": 1989,
+    "confidence": "medium",
+    "source": "https://www.superpages.com/santa-clara-ca/bpp/citrix-3234440",
+    "note": "Superpages lists it as being established in 1989"
+  },
+  "osm:way/31486940": {
+    "company": "Coursera, Mountain View (2440 West El Camino Real)",
+    "year": 2025,
+    "confidence": "medium",
+    "source": "https://www.google.com/maps/place/2440+W+El+Camino+Real,+Mountain+View,+CA+94040/@37.3986805,-122.1082993,27a,75y,73.63h,83.07t/data=!3m8!1e1!3m6!1sCIABIhCTJQcWwLDWSBRTtuYJHReW!2e10!5s20251018T000000!6shttps:%2F%2Flh3.googleusercontent.com%2Fgpms-cs-s%2FAM4Q-U9AeugKl1h25J9b64sNM-knExmCJXx5-p9RT62C1svcXaQuo8fEXf7S7CI_Zyy3x6iRKVU8P1Y1Vu3l1VlJQk5zERRQzn25K7xPhIYFAMUuDblPFn62m9eqpOsN5GZUO7SjvdArSaYH8Po%3Dw900-h600-k-no-pi6.933716629526472-ya57.832237173406554-ro0-fo100!7i7680!8i3840!4m6!3m5!1s0x808fb0981643ea41:0x13f0c558df68cded!8m2!3d37.3993029!4d-122.1077816!16s%2Fg%2F11bw3y3t31?entry=ttu&g_ep=EgoyMDI2MTEzMC4wIKXMDSoASAFQAw%3D%3D",
+    "note": "Google street view + SEC listings indicate a move within Mountain View"
+  }
+}
+

@@ -11,6 +11,9 @@
   --espresso: #4b3324;
   --crema: #e9d6be;
   --map-text: #3c3530;
+  --map-water: #d5e2e5;
+  --map-land: #ece5da; /* LAND in BayMap.jsx */
+  --map-land-edge: #d6cbbd;
   --radius: 16px;
   --shadow-map: 0 2px 6px rgba(60, 40, 25, 0.18), 0 1px 2px rgba(60, 40, 25, 0.12);
   --font-body: 'DM Sans', system-ui, sans-serif;
@@ -100,9 +103,113 @@ button, input, select { font: inherit; }
 /* ---- Map ------------------------------------------------------------------ */
 .map-wrap {
   position: relative; flex: 999 1 560px; min-width: 0; height: 640px;
-  border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; background: #f1eee8;
+  border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; background: var(--map-water);
 }
-.map { width: 100%; height: 100%; font-family: var(--font-map); }
+.map { position: absolute; inset: 0; display: block; width: 100%; height: 100%; font-family: var(--font-map); cursor: grab; user-select: none; }
+.map:active { cursor: grabbing; }
+.map path { vector-effect: non-scaling-stroke; }
+.map-context { fill: var(--map-land); stroke: var(--map-land-edge); stroke-width: 0.75px; stroke-linejoin: round; pointer-events: none; }
+
+/* Highways: a pale line on a soft dark casing, so they read on any fill and over water (bridges). */
+.map-road, .map-casing, .map-places, .map-places-halo { fill: none; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.map-casing { stroke: rgba(75, 51, 36, 0.3); }
+.map-road { stroke: rgba(255, 251, 245, 0.92); }
+.map-casing--freeway { stroke-width: 2.8px; }
+.map-road--freeway { stroke-width: 1.1px; }
+.map-casing--highway { stroke-width: 2.1px; }
+.map-road--highway { stroke-width: 0.75px; }
+.zoom-far .map-road--freeway { stroke: rgba(255, 251, 245, 0.7); stroke-width: 0.9px; }
+.zoom-near .map-casing--freeway { stroke-width: 4px; }
+.zoom-near .map-road--freeway { stroke-width: 1.9px; }
+.zoom-near .map-casing--highway { stroke-width: 3px; }
+.zoom-near .map-road--highway { stroke-width: 1.2px; }
+/* City, town and CDP limits (e.g. Stanford): dark dashes on a faint light line, to show on any fill. */
+.map-places-halo { stroke: rgba(255, 251, 245, 0.35); stroke-width: 1.8px; }
+.map-places { stroke: rgba(75, 51, 36, 0.45); stroke-width: 0.8px; stroke-dasharray: 3 2.5; stroke-linecap: butt; }
+.county { stroke: none; cursor: pointer; outline: none; transition: fill 0.35s ease; }
+.map-borders { fill: none; stroke: rgba(255, 252, 247, 0.95); stroke-width: 1px; stroke-linejoin: round; pointer-events: none; }
+.map-coast { fill: none; stroke: rgba(75, 51, 36, 0.55); stroke-width: 1px; stroke-linejoin: round; pointer-events: none; }
+.map-outline { fill: none; stroke: #2a1c14; stroke-linejoin: round; pointer-events: none; }
+.map-outline--hover { stroke-width: 1.75px; }
+.map-outline--selected { stroke-width: 2.5px; }
+
+.map-label { pointer-events: none; }
+.map-label text {
+  fill: var(--map-text); paint-order: stroke; stroke: rgba(255, 252, 247, 0.9); stroke-width: 3px; stroke-linejoin: round;
+}
+/* Fonts and letter-spacing must match STYLES in src/lib/labels.js. */
+.map-label--county text { font-size: 11px; font-weight: 500; letter-spacing: 1.3px; fill: #2e2119; }
+.map-label--county.is-strong text { fill: #1c120c; stroke-width: 3.5px; }
+.map-label--county.is-muted text { fill: #8a7a6c; }
+.map-label--city text { font-size: 12px; font-weight: 500; }
+.map-label--city circle { fill: var(--map-text); stroke: #fffcf7; stroke-width: 1px; }
+.map-label--city.is-muted text { fill: #8a7a6c; }
+.map-label--city.is-muted circle { fill: #9c8c7d; }
+.map-label--water text { font-size: 12px; font-style: italic; letter-spacing: 1px; fill: #5f7f89; stroke: none; }
+.map-label--city.is-major text { font-size: 13.5px; }
+.map-label--city.is-landmark text { font-style: italic; fill: #6a2e22; }
+.map-label--city.is-landmark circle { fill: #6a2e22; }
+.map-label--bridge text { font-size: 10.5px; font-style: italic; font-weight: 500; fill: #4b3324; stroke: rgba(213, 226, 229, 0.92); }
+.map-label--place text { font-size: 10.5px; font-weight: 400; fill: #6b5a4c; stroke-width: 2.5px; }
+
+/* Route shields: interstate, US highway, state route. */
+.map-shield { pointer-events: none; }
+.map-shield rect { stroke-width: 1px; }
+.map-shield text { font-family: var(--font-map); font-size: 10px; font-weight: 500; }
+.map-shield--I rect { fill: #3f5674; stroke: #fffcf7; }
+.map-shield--I text { fill: #fffcf7; }
+.map-shield--US rect { fill: #fffcf7; stroke: #4b3324; }
+.map-shield--US text { fill: #2e2119; }
+.map-shield--SR rect { fill: #fffcf7; stroke: #8f8070; }
+.map-shield--SR text { fill: #3a2a1f; }
+/* Labels over dark county fills flip to light text. */
+.map-label.on-dark text { fill: #fffcf7; stroke: rgba(28, 18, 12, 0.5); }
+.map-label.on-dark.is-muted text { fill: rgba(255, 252, 247, 0.8); }
+.map-label.on-dark circle { fill: #fffcf7; stroke: rgba(28, 18, 12, 0.6); }
+
+.map-tip {
+  position: absolute; z-index: 1100; pointer-events: none; transform: translate(-50%, calc(-100% - 14px));
+  padding: 7px 11px; border-radius: 8px; white-space: nowrap;
+  font-family: var(--font-map); font-size: 13px; line-height: 1.4; color: var(--map-text);
+}
+.map-tip--below { transform: translate(-50%, 20px); }
+.map-tip__meta { color: var(--muted); }
+.map-tip__more {
+  display: block; max-width: 250px; margin-top: 5px; padding-top: 5px; border-top: 1px solid #eee6dc;
+  white-space: normal; font-size: 12px; color: var(--map-text);
+}
+.map-tip__more em { display: block; font-style: normal; font-weight: 500; color: var(--accent-dark); }
+
+/* Company headquarters: the company's favicon on a white badge. */
+.hq { cursor: default; }
+.hq__shadow { fill: rgba(60, 40, 25, 0.22); }
+.hq__badge { fill: #fff; stroke: rgba(75, 51, 36, 0.3); stroke-width: 1px; }
+.hq:hover .hq__badge { stroke: var(--accent-dark); stroke-width: 1.6px; }
+.hq__initials { font-family: var(--font-map); font-weight: 500; fill: var(--accent-dark); }
+.map-label--hqname text { font-size: 11.5px; font-weight: 500; fill: #2e2119; }
+/* Offices (not headquarters) are a little smaller and lighter; a dashed ring means the company is
+   placed at its city's center. Logos moved aside for room have a line back to their real spot. */
+.hq--zoomable { cursor: zoom-in; }
+.hq--office .hq__shadow { fill: rgba(60, 40, 25, 0.14); }
+.hq--office .hq__badge { stroke: rgba(75, 51, 36, 0.22); }
+.hq--approx .hq__badge { stroke: rgba(75, 51, 36, 0.6); stroke-dasharray: 2.5 2; }
+.hq__more rect { fill: var(--accent-dark); stroke: #fff; stroke-width: 1px; }
+.hq__more text { font-family: var(--font-map); font-size: 9.5px; font-weight: 600; fill: #fff; }
+.hq-leader line { stroke: rgba(60, 40, 25, 0.5); stroke-width: 1px; }
+.hq-leader circle { fill: rgba(60, 40, 25, 0.65); }
+
+.zoom-ctl { position: absolute; z-index: 1000; right: 10px; bottom: 26px; display: flex; flex-direction: column; border-radius: 8px; overflow: hidden; }
+.zoom-ctl button {
+  width: 44px; height: 44px; border: none; background: #fff; color: #5f5248; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+}
+.zoom-ctl button + button { border-top: 1px solid #eee6dc; }
+.zoom-ctl button:hover:not(:disabled) { background: var(--bg); }
+.zoom-ctl button:disabled { color: #cdc2b6; cursor: default; }
+.map-credit {
+  position: absolute; z-index: 1000; right: 8px; bottom: 5px; margin: 0; padding: 1px 5px; border-radius: 4px; pointer-events: none;
+  background: rgba(255, 252, 247, 0.75); font-family: var(--font-map); font-size: 10.5px; color: #66605a;
+}
 .map-panel { background: #fff; box-shadow: var(--shadow-map); }
 
 .overlay { position: absolute; z-index: 1000; }
@@ -118,7 +225,11 @@ button, input, select { font: inherit; }
 .search input { flex: 1; min-width: 0; border: none; outline: none; background: transparent; font-family: var(--font-map); font-size: 15px; color: var(--ink); }
 .search__miss { margin: 0; padding: 6px 12px; border-radius: 8px; font-size: 13px; color: var(--muted); }
 
+.chip-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .crumbs { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip--toggle { gap: 6px; color: var(--muted); }
+.chip--toggle.is-on { color: var(--accent-dark); border-color: var(--accent); background: #fbf3ea; }
+.chip--toggle svg { flex: none; }
 .chip {
   display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 18px;
   border: 1px solid var(--line); font-family: var(--font-map); font-size: 13px; font-weight: 500; color: var(--ink); cursor: pointer;
@@ -128,13 +239,6 @@ button.chip:hover { background: var(--bg); }
 
 .icon-btn { width: 44px; height: 44px; border: none; border-radius: 8px; display: flex; align-items: center; justify-content: center; cursor: pointer; }
 .icon-btn:hover { background: var(--bg); }
-
-/* Leaflet zoom control, restyled to match Google's */
-.leaflet-bar { border: none !important; box-shadow: var(--shadow-map) !important; border-radius: 8px !important; overflow: hidden; }
-.leaflet-bar a { width: 44px !important; height: 44px !important; line-height: 44px !important; color: #5f5248 !important; font-size: 20px !important; }
-.leaflet-bottom.leaflet-right .leaflet-control-zoom { margin: 0 10px 26px 0; }
-
-.map-tip { font-family: var(--font-map); font-size: 13px; line-height: 1.4; color: var(--map-text); border: none; border-radius: 8px; box-shadow: var(--shadow-map); }
 
 /* ---- Legend --------------------------------------------------------------- */
 .legend { width: 250px; max-width: 100%; padding: 12px 14px; border-radius: 10px; display: flex; flex-direction: column; gap: 8px; font-family: var(--font-map); }
@@ -196,6 +300,11 @@ button.chip:hover { background: var(--bg); }
   .map-wrap { height: 480px; }
   .overlay--top-left { right: 14px; }
   .legend { width: 210px; }
+  /* Room under the controls for the full data credit on one line. */
+  .map-credit { font-size: 8.5px; white-space: nowrap; }
+  .zoom-ctl { bottom: 34px; }
+  .overlay--recenter { bottom: 134px; }
+  .overlay--bottom-left { bottom: 34px; }
   .race-card__content { align-items: flex-start; }
   .race-card__chart { flex-basis: 88px; width: 88px; height: 88px; }
   .race-card__item { grid-template-columns: 10px minmax(0, 1fr); }

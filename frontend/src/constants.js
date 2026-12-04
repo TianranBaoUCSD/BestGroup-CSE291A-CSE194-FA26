@@ -38,15 +38,10 @@ export const DATASETS = {
   },
 };
 
-// Initial map view: the nine-county Bay Area.
-export const BAY_BOUNDS = [
-  [36.89, -123.55],
-  [38.87, -121.2],
+// How far the map can be panned, as [[west, south], [east, north]] in degrees.
+// The grey neighbouring counties (public/data/context.geojson) must cover this box:
+// see CONTEXT_BBOX in backend/scripts/build_data.py.
+export const PAN_BOUNDS = [
+  [-124.6, 36.0],
+  [-119.8, 39.8],
 ];
-
-// CARTO "Voyager" tiles: a clean, Google-Maps-like basemap (free, attribution required).
-// Labels are a separate layer so they can sit above the heatmap.
-export const TILE_BASE = 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager_nolabels/{z}/{x}/{y}{r}.png';
-export const TILE_LABELS = 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager_only_labels/{z}/{x}/{y}{r}.png';
-export const TILE_ATTRIBUTION =
-  '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>';
