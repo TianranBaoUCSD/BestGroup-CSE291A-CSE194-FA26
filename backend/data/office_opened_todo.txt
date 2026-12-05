@@ -2,8 +2,18 @@
 # Add each to office_opened.json as  "<ref>": {"company": ..., "year": ..., "confidence": ..., "source": url, "note": ...}
 # then run build_companies.py again.
 
-office ABB Group                        San Jose               osm:way/38918695         ben's note: unable to find year established info
-office Amazon                           Palo Alto              osm:node/13253156899     ben's note: unable to find year established info
+office ABB Group                        San Jose               osm:way/38918695
+office AT&T                             San Francisco          osm:node/6371082979
+office Amazon                           Palo Alto              osm:node/13253156899
+office Apple                            Santa Clara            osm:node/11887604862
+office Apple                            Los Gatos              osm:node/2637755082
+office Apple                            Santa Clara            osm:node/8231962078
+office Apple                            San Jose               osm:node/9576810082
+office Broadcom                         San Jose               osm:node/4060544589
+office Broadcom                         Sunnyvale              osm:way/30827954
+office China Mobile                     Milpitas               osm:node/8667643356
+office Comcast                          Burlingame             osm:way/30403828
+office Comcast                          Palo Alto              osm:node/13417268164
 office Flex                             San Jose               osm:way/116936501
 office General Dynamics                 San Jose               osm:way/219143537
 office Google                           Mountain View          osm:way/375019310

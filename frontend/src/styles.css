@@ -105,9 +105,19 @@ button, input, select { font: inherit; }
   position: relative; flex: 999 1 560px; min-width: 0; height: 640px;
   border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; background: var(--map-water);
 }
-.map { position: absolute; inset: 0; display: block; width: 100%; height: 100%; font-family: var(--font-map); cursor: grab; user-select: none; }
-.map:active { cursor: grabbing; }
+/* The stage takes the drag and scroll gestures for both layers: the map, and the labels and logos over it. */
+.map-stage { position: absolute; inset: 0; cursor: grab; }
+.map-stage:active { cursor: grabbing; }
+.map, .map-labels { position: absolute; inset: 0; display: block; width: 100%; height: 100%; font-family: var(--font-map); user-select: none; }
 .map path { vector-effect: non-scaling-stroke; }
+/* During a pan or zoom the labels layer is moved as a picture (its own GPU layer, so nothing is laid
+   out or redrawn) and placed again when the gesture ends. Zoomed far from where its labels were
+   placed it fades out instead of stretching. Only the logos take the pointer. */
+.map-labels { pointer-events: none; transform-origin: 0 0; will-change: transform; transition: opacity 0.15s ease-out; }
+.map-labels .hq, .map-labels .hq-cluster { pointer-events: auto; }
+.map-labels.is-stale { opacity: 0; transition-duration: 0.08s; }
+.map-labels.is-stale .hq, .map-labels.is-stale .hq-cluster { pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .map-labels { transition: none; } }
 .map-context { fill: var(--map-land); stroke: var(--map-land-edge); stroke-width: 0.75px; stroke-linejoin: round; pointer-events: none; }
 
 /* Highways: a pale line on a soft dark casing, so they read on any fill and over water (bridges). */
@@ -188,15 +198,17 @@ button, input, select { font: inherit; }
 .hq__initials { font-family: var(--font-map); font-weight: 500; fill: var(--accent-dark); }
 .map-label--hqname text { font-size: 11.5px; font-weight: 500; fill: #2e2119; }
 /* Offices (not headquarters) are a little smaller and lighter; a dashed ring means the company is
-   placed at its city's center. Logos moved aside for room have a line back to their real spot. */
-.hq--zoomable { cursor: zoom-in; }
+   placed at its city's center. */
 .hq--office .hq__shadow { fill: rgba(60, 40, 25, 0.14); }
 .hq--office .hq__badge { stroke: rgba(75, 51, 36, 0.22); }
 .hq--approx .hq__badge { stroke: rgba(75, 51, 36, 0.6); stroke-dasharray: 2.5 2; }
-.hq__more rect { fill: var(--accent-dark); stroke: #fff; stroke-width: 1px; }
-.hq__more text { font-family: var(--font-map); font-size: 9.5px; font-weight: 600; fill: #fff; }
-.hq-leader line { stroke: rgba(60, 40, 25, 0.5); stroke-width: 1px; }
-.hq-leader circle { fill: rgba(60, 40, 25, 0.65); }
+/* Companies whose logos would overlap: a dark bubble with their count (dark reads on both the red
+   and the brown heatmaps). A click zooms in until they all separate. */
+.hq-cluster { cursor: zoom-in; }
+.hq-cluster__halo { fill: rgba(46, 38, 33, 0.22); }
+.hq-cluster__disc { fill: #2e2621; stroke: #fff; stroke-width: 2px; }
+.hq-cluster:hover .hq-cluster__disc { fill: var(--accent-dark); }
+.hq-cluster text { font-family: var(--font-map); font-weight: 600; fill: #fff; }
 
 .zoom-ctl { position: absolute; z-index: 1000; right: 10px; bottom: 26px; display: flex; flex-direction: column; border-radius: 8px; overflow: hidden; }
 .zoom-ctl button {

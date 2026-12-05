@@ -13,25 +13,10 @@ const STYLES = {
   shield: { font: `500 10px ${FONT}`, size: 10, spacing: 0 },
   hq: { font: `500 11.5px ${FONT}`, size: 11.5, spacing: 0 },
 };
-// Below each zoom factor, show only the N most prominent companies (by Wikipedia coverage).
-const HQ_LIMITS = [
-  [1.5, 20],
-  [2.5, 60],
-  [4, 160],
-];
-const OFFICE_ZOOM = 2; // offices (not headquarters) appear from this zoom
 const HQ_NAME_ZOOM = 4; // company names appear next to their logos from this zoom
-const HQ_BEFORE_COUNTIES_ZOOM = 3; // from this zoom, logos win over county names
-// A logo whose spot is taken moves to the nearest free spot on a spiral around (farther from SPREAD_ZOOM)
-// it (drawn with a line back to its spot). Companies placed only at their city's center share one
-// spot, so they get a bigger spiral. Whatever still doesn't fit is counted on the nearest logo.
-const SPREAD_ZOOM = 4;
-const SPREAD = { near: 6, exact: 12, approx: 60 }; // spiral spots tried: zoomed out, zoomed in, city-center group
-const SPIRAL = Array.from({ length: SPREAD.approx + 1 }, (_, i) => {
-  const d = i && 0.55 * Math.sqrt(i) + 0.5; // in logo widths
-  return [Math.cos(i * 2.39996) * d, Math.sin(i * 2.39996) * d]; // golden-angle (sunflower) spiral
-});
-const COUNT_RADIUS = 4; // a hidden company counts on a logo within this many logo widths
+const HQ_BEFORE_COUNTIES_ZOOM = 3; // from this zoom, company names win over county names
+// Where a county's name may go if a company marker covers its spot, in name widths and heights.
+const COUNTY_NUDGE = [[0, 0], [0, -1.4], [0, 1.4], [-0.75, 0], [0.75, 0], [0, -2.8], [0, 2.8]];
 const initialsOf = (name) =>
   name
     .replace(/[^A-Za-z0-9 ]/g, '')
@@ -98,14 +83,16 @@ function boxGrid(boxes, cell = 64) {
 }
 
 /**
- * The labels to draw at the current zoom, in screen pixels. Labels are tried in priority
- * order (selected county, counties, water, bridges, big cities, company HQs, other cities,
- * place names, route shields) and skipped if they would overlap one already placed, an
- * `obstacle` box (the floating controls), or run off the map.
+ * The labels to draw at the current zoom, in screen pixels. Company markers come first and are
+ * always drawn: every company is a logo or part of a numbered bubble (see clusters.js). The text
+ * labels are then tried in priority order (selected county, counties, water, bridges, big cities,
+ * company names, other cities, place names, route shields) and skipped if they would overlap one
+ * already placed, a marker, an `obstacle` box (the floating controls), or run off the map.
  *
  * countyWidths: { geoid: width in px at zoom 1 }, to tell whether a county's name fits.
  * shields: [{ route: "I-280", at: [lon, lat] }], most important routes first.
- * companies: company HQ points, best known first (public/data/companies.geojson).
+ * points: the companies shown, [{ x, y, company }] at zoom 1, best known first.
+ * markers: clusterCompanies(points, transform.k).
  */
 export function placeLabels({
   projection,
@@ -117,7 +104,8 @@ export function placeLabels({
   countyWidths,
   places,
   shields,
-  companies,
+  points,
+  markers,
   obstacles = [],
 }) {
   const k = transform.k;
@@ -150,15 +138,18 @@ export function placeLabels({
       if (widest(lines) > room && words.length > 1) lines = [words.slice(0, -1).join(' '), words.at(-1)];
       if (widest(lines) > room && l.short) lines = [l.short];
       const height = STYLES.county.size * (1 + LINE_GAP * (lines.length - 1));
-      const box = textBox(x, y, widest(lines), height, 'middle');
-      if (free(box)) {
-        add(box, {
+      // A company marker on the county's name moves the name a little, rather than hiding it.
+      const spot = COUNTY_NUDGE.map(([dx, dy]) => ({ x: x + dx * widest(lines), y: y + dy * height }))
+        .map((s) => ({ ...s, box: textBox(s.x, s.y, widest(lines), height, 'middle') }))
+        .find((s) => free(s.box));
+      if (spot) {
+        add(spot.box, {
           key: `county:${l.geoid}`,
           kind: 'county',
           text: lines.join(' '),
           lines,
-          x,
-          y,
+          x: spot.x,
+          y: spot.y,
           anchor: 'middle',
           geoid: l.geoid,
           strong: isSelected(l),
@@ -167,7 +158,56 @@ export function placeLabels({
       }
     }
   };
-  // Zoomed in, company logos matter more than the name of the county they sit in.
+  // Company markers: each company's logo, or a bubble counting the companies whose logos would
+  // overlap here. Placed first and never dropped, so no company goes missing for want of room.
+  const logos = [];
+  const discs = []; // every marker drawn, for city names whose dot is under one
+  const logo = (i, x, y, r) => {
+    const p = points[i].company;
+    const { at, nudged } = points[i];
+    const label = { key: `hq:${p.rank}`, kind: 'hq', x, y, r, company: p, initials: initialsOf(p.name), at, nudged };
+    add([x - r - 1, y - r - 1, x + r + 1, y + r + 1], label);
+    logos.push(label);
+    discs.push(label);
+  };
+  const onScreen = (x, y, r) => x > -r && y > -r && x < width + r && y < height + r;
+  for (const m of markers ?? []) {
+    const x = m.x + transform.x;
+    const y = m.y + transform.y;
+    if (!onScreen(x, y, m.r)) continue;
+    else if (m.members.length === 1) logo(m.members[0], x, y, m.r);
+    else {
+      discs.push({ x, y, r: m.r });
+      add([x - m.r - 1, y - m.r - 1, x + m.r + 1, y + m.r + 1], {
+        key: m.key,
+        kind: 'cluster',
+        x,
+        y,
+        r: m.r,
+        members: m.members,
+        companies: m.members.map((i) => points[i].company),
+        center: [m.x / k, m.y / k], // at zoom 1, to fly to
+      });
+    }
+  }
+  const placeNames = () => {
+    if (k < HQ_NAME_ZOOM) return;
+    for (const l of [...logos].sort((a, b) => a.company.rank - b.company.rank)) {
+      const w = textWidth(l.company.name, STYLES.hq);
+      const name = [
+        { x: l.x + l.r + 4, anchor: 'start' },
+        { x: l.x - l.r - 4, anchor: 'end' },
+      ]
+        .map((s) => ({ ...s, box: textBox(s.x, l.y, w, STYLES.hq.size, s.anchor) }))
+        .find((s) => free(s.box));
+      if (name) {
+        const { rank, name: text } = l.company;
+        add(name.box, { key: `hqname:${rank}`, kind: 'hqname', text, x: name.x, y: l.y, anchor: name.anchor, geoid: countyAt(counties, l.at) });
+      }
+    }
+  };
+
+  // Zoomed in, company names matter more than the name of the county they sit in.
   const hqFirst = k >= HQ_BEFORE_COUNTIES_ZOOM;
   if (!hqFirst) placeCounties();
 
@@ -207,26 +247,47 @@ export function placeLabels({
   }
 
   // Cities: the name goes right of the dot, else left, below or above, whichever is free.
-  // The major cities go first, then company HQs, then the other cities.
+  // The major cities go first, then company names, then the other cities.
   const curated = new Set(CITY_LABELS.map((l) => l.place ?? l.text)); // not repeated as Census place names
+  const bigCity = (l) => l.major || l.outside;
   const placeCity = (l) => {
     if (!shown(l)) return;
     const style = l.major ? STYLES.major : STYLES.city;
     const [x, y] = screen(l.at);
     const dotBox = [x - 4, y - 4, x + 4, y + 4];
-    if (!free(dotBox)) return;
     const w = textWidth(l.text, style);
     const step = style.size / 2 + 5;
-    const spot = [
+    const hasDot = free(dotBox);
+    let spots = [
       { x: x + DOT_GAP, y, anchor: 'start' },
       { x: x - DOT_GAP, y, anchor: 'end' },
       { x, y: y + step, anchor: 'middle' },
       { x, y: y - step, anchor: 'middle' },
-    ]
+    ];
+    if (!hasDot) {
+      // A company marker on a big city's dot hides the dot, not the name: the name goes just clear of
+      // the marker, on the city's side of it (never across it, where it would name the wrong place).
+      const covers = (d) => Math.abs(d.x - x) < d.r + 5 && Math.abs(d.y - y) < d.r + 5; // its box on the dot's
+      const cover = bigCity(l) && discs.filter(covers).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
+      if (!cover) return;
+      const [dx, dy] = [x - cover.x, y - cover.y];
+      const len = Math.hypot(dx, dy);
+      const edge = cover.r + 5;
+      spots = [
+        { x: cover.x + edge, y, anchor: 'start', dir: [1, 0] },
+        { x: cover.x - edge, y, anchor: 'end', dir: [-1, 0] },
+        { x, y: cover.y + edge + style.size / 2, anchor: 'middle', dir: [0, 1] },
+        { x, y: cover.y - edge - style.size / 2, anchor: 'middle', dir: [0, -1] },
+      ]
+        .map((s) => ({ ...s, toward: len < 3 ? 0 : (s.dir[0] * dx + s.dir[1] * dy) / len }))
+        .filter((s) => s.toward > -0.2)
+        .sort((a, b) => b.toward - a.toward);
+    }
+    const spot = spots
       .map((s) => ({ ...s, box: textBox(s.x, s.y, w, style.size, s.anchor) }))
       .find((s) => free(s.box));
     if (!spot) return;
-    boxes.push(dotBox);
+    if (hasDot) boxes.push(dotBox);
     add(spot.box, {
       key: `city:${l.text}`,
       kind: 'city',
@@ -234,80 +295,16 @@ export function placeLabels({
       x: spot.x,
       y: spot.y,
       anchor: spot.anchor,
-      dot: [x, y],
+      dot: hasDot ? [x, y] : null,
       geoid: countyAt(counties, l.at),
       major: Boolean(l.major),
       landmark: Boolean(l.landmark),
       muted: Boolean(l.outside),
     });
   };
-  const bigCity = (l) => l.major || l.outside;
   CITY_LABELS.filter(bigCity).forEach(placeCity);
 
-  // Companies, most prominent first: a logo badge, plus the name once zoomed in.
-  const placeCompanies = () => {
-    if (!companies) return;
-    const limit = (HQ_LIMITS.find(([zoom]) => k < zoom) ?? [0, Infinity])[1];
-    const r = k < 1.5 ? 8.5 : k < 2.5 ? 10 : k < 5 ? 12 : 13;
-    const step = 2 * r + 3; // centre to centre of two logos side by side
-    const badges = [];
-    let tried = 0; // the limit counts only companies that can show at this zoom
-    companies.features.forEach((f, i) => {
-      const p = f.properties;
-      if ((p.kind === 'office' && k < OFFICE_ZOOM) || tried >= limit) return;
-      tried += 1;
-      const at = f.geometry.coordinates;
-      const [ax, ay] = screen(at);
-      if (ax < -step || ay < -step || ax > width + step || ay > height + step) return;
-      const size = p.kind === 'office' ? r - 2 : r;
-      const tries = k < SPREAD_ZOOM ? SPREAD.near : p.approx ? SPREAD.approx : SPREAD.exact;
-      let spot;
-      for (let t = 0; t <= tries && !spot; t++) {
-        const x = ax + SPIRAL[t][0] * step;
-        const y = ay + SPIRAL[t][1] * step;
-        const box = [x - size - 1, y - size - 1, x + size + 1, y + size + 1];
-        if (free(box)) spot = { x, y, box };
-      }
-      if (!spot) {
-        let nearest;
-        let best = COUNT_RADIUS * step;
-        for (const b of badges) {
-          const d = Math.hypot(b.ax - ax, b.ay - ay);
-          if (d < best) [best, nearest] = [d, b];
-        }
-        nearest?.hidden.push({ name: p.name, at });
-        return;
-      }
-      const badge = {
-        key: `hq:${p.rank}`,
-        kind: 'hq',
-        x: spot.x,
-        y: spot.y,
-        ax,
-        ay,
-        at,
-        r: size,
-        moved: !p.approx && (spot.x !== ax || spot.y !== ay), // drawn with a line to its real spot
-        company: p,
-        initials: initialsOf(p.name),
-        hidden: [],
-      };
-      add(spot.box, badge);
-      badges.push(badge);
-      if (k < HQ_NAME_ZOOM) return;
-      const w = textWidth(p.name, STYLES.hq);
-      const name = [
-        { x: spot.x + size + 4, anchor: 'start' },
-        { x: spot.x - size - 4, anchor: 'end' },
-      ]
-        .map((s) => ({ ...s, box: textBox(s.x, spot.y, w, STYLES.hq.size, s.anchor) }))
-        .find((s) => free(s.box));
-      if (name) {
-        add(name.box, { key: `hqname:${p.rank}`, kind: 'hqname', text: p.name, x: name.x, y: spot.y, anchor: name.anchor, geoid: countyAt(counties, at) });
-      }
-    });
-  };
-  placeCompanies();
+  placeNames();
   if (hqFirst) placeCounties();
 
   CITY_LABELS.filter((l) => !bigCity(l)).forEach(placeCity);

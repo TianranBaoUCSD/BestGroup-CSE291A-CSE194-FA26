@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { rgb } from 'd3-color';
 import { geoMercator, geoPath } from 'd3-geo';
 import { interpolateRgb } from 'd3-interpolate';
@@ -9,6 +9,7 @@ import { PAN_BOUNDS } from '../constants.js';
 import { NO_DATA_COLOR } from '../lib/colors.js';
 import { formatValue } from '../lib/format.js';
 import { mainPolygon, splitBorders } from '../lib/geo.js';
+import { clusterCompanies, spreadApart, zoomToSeparate } from '../lib/clusters.js';
 import { LINE_GAP, placeLabels } from '../lib/labels.js';
 
 const MAX_ZOOM = 32; // close enough to tell apart the companies in one downtown block
@@ -22,7 +23,11 @@ const SHOW = { casings: 2, highways: 2, places: 2.5 };
 const LAND = '#ECE5DA'; // same as --map-land in styles.css
 const DIM = 0.6; // how far the other counties fade toward LAND while one is selected
 
-const moreWidth = (n) => 9 + 6 * String(n).length; // the "+N" pill on a logo with companies counted on it
+// While a pan or zoom is under way nothing is re-rendered: the map layer is moved with an SVG
+// transform and the labels layer, as a picture, with a CSS one; labels and logos are placed again
+// only once the gesture ends. Zoomed further than this from where they were placed, the labels
+// would look stretched, so they fade out until then.
+const STALE_LABEL_ZOOM = 1.3;
 
 const prefersReducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
@@ -42,6 +47,113 @@ function overlayBoxes(wrap) {
     const b = el.getBoundingClientRect();
     return [b.left - dx, b.top - dy, b.right - dx, b.bottom - dy];
   });
+}
+
+/** A value outside React state, so changing it re-renders only the components that read it. */
+function createStore() {
+  let value = null;
+  const listeners = new Set();
+  return {
+    get: () => value,
+    set(next) {
+      if (next === value) return;
+      value = next;
+      listeners.forEach((fn) => fn());
+    },
+    subscribe(fn) {
+      listeners.add(fn);
+      return () => listeners.delete(fn);
+    },
+  };
+}
+
+/** The outline of the county under the pointer; re-renders only when that county changes. */
+function HoverOutline({ tips, shapes, countyId }) {
+  const geoid = useSyncExternalStore(tips.subscribe, () => tips.get()?.geoid ?? null);
+  const shape = geoid && geoid !== countyId && shapes.counties.find((c) => c.geoid === geoid);
+  return shape ? <path className="map-outline map-outline--hover" d={shape.d} /> : null;
+}
+
+const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+const TIP_NAMES = 6; // companies named in a bubble's tooltip
+
+/** A bubble's companies by name, best known first, a company with several offices once ("Google ×3"). */
+function namesOf(companies) {
+  const counts = new Map();
+  for (const c of companies) counts.set(c.name, (counts.get(c.name) ?? 0) + 1);
+  return [...counts].map(([name, n]) => (n > 1 ? `${name} ×${n}` : name));
+}
+
+/** Tooltip at the pointer, for a county ({ geoid }), a company ({ company, nudged }) or a bubble ({ cluster }). */
+function MapTip({ tips, shapes, width, metric, valueOf }) {
+  const tip = useSyncExternalStore(tips.subscribe, tips.get);
+  const county = tip?.geoid && shapes?.counties.find((c) => c.geoid === tip.geoid);
+  if (!county && !tip?.company && !tip?.cluster) return null;
+  const company = tip.company;
+  const cluster = tip.cluster;
+  const names = cluster && namesOf(cluster.companies);
+  return (
+    <div
+      className={`map-tip map-panel${tip.y < 70 ? ' map-tip--below' : ''}`}
+      style={{ left: Math.min(Math.max(tip.x, 130), width - 130), top: tip.y }}
+      aria-hidden="true"
+    >
+      {county ? (
+        <>
+          <strong>{county.feature.properties.name} County</strong>
+          <br />
+          {metric.label}: {formatValue(valueOf(tip.geoid), metric.format)}
+        </>
+      ) : cluster ? (
+        <>
+          <strong>{plural(cluster.companies.length, 'tech company', 'tech companies')}</strong>
+          <br />
+          <span className="map-tip__meta">
+            {[
+              ['hq', 'headquarters', 'headquarters'],
+              ['office', 'office'],
+            ]
+              .map(([kind, one, many]) => [cluster.companies.filter((c) => (c.kind ?? 'hq') === kind).length, one, many])
+              .filter(([n]) => n > 0)
+              .map(([n, one, many]) => plural(n, one, many))
+              .join(' · ')}
+          </span>
+          <span className="map-tip__more">
+            {names.slice(0, TIP_NAMES).join(', ')}
+            {names.length > TIP_NAMES ? `, and ${names.length - TIP_NAMES} more` : ''}
+            <em>Click to zoom in on them</em>
+          </span>
+        </>
+      ) : (
+        <>
+          <strong>{company.name}</strong>
+          <br />
+          {company.kind === 'office' ? 'Office' : 'Headquarters'}
+          {company.city ? ` · ${company.city}` : ''}
+          {company.opened != null && ` · ${company.opened_basis === 'founded' ? 'founded' : 'opened'} ${company.opened}`}
+          <br />
+          <span className="map-tip__meta">
+            {company.public ? company.ticker : company.parent ? `Part of ${company.parent}` : 'Private company'}
+            {company.approx ? (
+              <>
+                <br />
+                Street address not public: shown at the city center
+              </>
+            ) : (
+              tip.nudged && (
+                <>
+                  <br />
+                  Moved a little to make room for a neighbor
+                </>
+              )
+            )}
+            <br />
+            Source: {company.source}
+          </span>
+        </>
+      )}
+    </div>
+  );
 }
 
 function useElementSize(ref) {
@@ -81,10 +193,16 @@ export default function BayMap({
   children,
 }) {
   const wrapRef = useRef(null);
-  const svgRef = useRef(null);
+  const stageRef = useRef(null); // takes the pan/zoom gestures for both layers
   const size = useElementSize(wrapRef);
+  // `transform` is the view the labels are placed for: it changes once a pan or zoom ends.
+  // `view` follows the gesture itself and moves the drawn layers directly (see paint).
   const [transform, setTransform] = useState(zoomIdentity);
-  const [tip, setTip] = useState(null); // { geoid, x, y } in map pixels
+  const view = useRef(zoomIdentity);
+  const placedAt = useRef(zoomIdentity); // the view the labels on screen were placed for
+  const baseRef = useRef(null);
+  const labelsRef = useRef(null);
+  const [tips] = useState(createStore); // tooltip: { geoid }, { company } or { cluster }, with x, y in map pixels
 
   // Fitted so that the identity transform frames all nine counties.
   const projection = useMemo(() => {
@@ -145,20 +263,40 @@ export default function BayMap({
   const zoomer = useMemo(() => d3Zoom().scaleExtent([1, MAX_ZOOM]).clickDistance(4), []);
   const gesturing = useRef(false); // the user is dragging or scrolling the map
 
+  // Move the drawn map to the live view, and the labels layer with it (its labels were placed for an
+  // earlier view), without re-rendering anything. Runs on every pan/zoom event. The labels layer
+  // moves by CSS transform on its own compositing layer: no SVG text is laid out again.
+  const paint = useCallback(() => {
+    const t = view.current;
+    const p = placedAt.current;
+    baseRef.current?.setAttribute('transform', `translate(${t.x},${t.y}) scale(${t.k})`);
+    const layer = labelsRef.current;
+    if (!layer) return;
+    const s = t.k / p.k;
+    layer.style.transform = `translate(${t.x - p.x * s}px, ${t.y - p.y * s}px) scale(${s})`;
+    layer.classList.toggle('is-stale', Math.max(s, 1 / s) > STALE_LABEL_ZOOM);
+  }, []);
+
   useEffect(() => {
-    const svg = select(svgRef.current);
+    const svg = select(stageRef.current);
     zoomer
       .on('start', (event) => {
         gesturing.current = Boolean(event.sourceEvent);
-        if (gesturing.current) setTip(null);
+        if (gesturing.current) tips.set(null);
       })
-      .on('zoom', (event) => setTransform(event.transform))
+      .on('zoom', (event) => {
+        view.current = event.transform;
+        paint();
+      })
       .on('end', () => {
         gesturing.current = false;
+        // Place the labels for where the gesture left the map (once, not on every event).
+        const t = view.current;
+        setTransform((c) => (c.k === t.k && c.x === t.x && c.y === t.y ? c : t));
       });
     svg.call(zoomer).on('dblclick.zoom', null); // a click picks a county; don't zoom on double-click too
     return () => svg.on('.zoom', null);
-  }, [zoomer]);
+  }, [zoomer, paint, tips]);
 
   const latest = useRef({});
   latest.current = { shapes, size };
@@ -180,7 +318,7 @@ export default function BayMap({
           .translate(pad.left + (w - k * (x1 - x0)) / 2 - k * x0, pad.top + (h - k * (y1 - y0)) / 2 - k * y0)
           .scale(k);
       }
-      const svg = select(svgRef.current).interrupt();
+      const svg = select(stageRef.current).interrupt();
       if (animate && !prefersReducedMotion()) svg.transition().duration(750).call(zoomer.transform, target);
       else svg.call(zoomer.transform, target);
     },
@@ -212,39 +350,48 @@ export default function BayMap({
     fitTo(lastTarget.current, false);
   }, [projection, size, zoomer, fitTo]);
 
-  // Fly in on a logo and the companies counted on it, so they spread out (at most 4x per click).
-  const zoomToCompanies = (points) => {
-    const pts = points.map((p) => projection(p));
-    const xs = pts.map((p) => p[0]);
-    const ys = pts.map((p) => p[1]);
-    const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  // Fly to a bubble's center, in far enough that every one of its companies gets its own logo (none
+  // left in a smaller bubble), even if that leaves some of them off screen.
+  const openCluster = (l) => {
+    tips.set(null);
+    const z = zoomToSeparate(points, l.members, view.current.k, MAX_ZOOM);
     const pad = padFor(size.width);
-    const w = size.width - pad.left - pad.right;
-    const h = size.height - pad.top - pad.bottom;
-    const fit = 0.7 * Math.min(w / Math.max(x1 - x0, 1e-6), h / Math.max(y1 - y0, 1e-6));
-    const k = Math.min(MAX_ZOOM, transform.k * 4, Math.max(transform.k * 1.5, fit));
-    const target = zoomIdentity
-      .translate(pad.left + w / 2 - (k * (x0 + x1)) / 2, pad.top + h / 2 - (k * (y0 + y1)) / 2)
-      .scale(k);
-    setTip(null);
-    const svg = select(svgRef.current).interrupt();
+    const cx = pad.left + (size.width - pad.left - pad.right) / 2;
+    const cy = pad.top + (size.height - pad.top - pad.bottom) / 2;
+    const target = zoomer.constrain()(
+      zoomIdentity.translate(cx - z * l.center[0], cy - z * l.center[1]).scale(z),
+      [
+        [0, 0],
+        [size.width, size.height],
+      ],
+      zoomer.translateExtent(),
+    );
+    const svg = select(stageRef.current).interrupt();
     if (prefersReducedMotion()) svg.call(zoomer.transform, target);
-    else svg.transition().duration(600).call(zoomer.transform, target);
+    else svg.transition().duration(Math.min(1400, 550 + 180 * Math.log2(z / view.current.k))).call(zoomer.transform, target);
   };
 
   const zoomBy = (factor) => {
-    const svg = select(svgRef.current).interrupt();
+    const svg = select(stageRef.current).interrupt();
     if (prefersReducedMotion()) svg.call(zoomer.scaleBy, factor);
     else svg.transition().duration(250).call(zoomer.scaleBy, factor);
   };
 
   // ---- Drawing ----------------------------------------------------------------
   const valueOf = (geoid) => values?.[geoid]?.[metric.key];
-  const fillFor = (geoid) => {
-    const v = valueOf(geoid);
-    const color = v == null || !colorScale ? NO_DATA_COLOR : colorScale(v);
-    return countyId && geoid !== countyId ? interpolateRgb(color, LAND)(DIM) : color;
-  };
+  // Each county's fill, and whether labels on it need light text: worked out once per change of
+  // data or selection, not per label.
+  const fills = useMemo(() => {
+    const out = {};
+    for (const f of counties?.features ?? []) {
+      const geoid = f.properties.geoid;
+      const v = values?.[geoid]?.[metric.key];
+      const color = v == null || !colorScale ? NO_DATA_COLOR : colorScale(v);
+      const fill = countyId && geoid !== countyId ? interpolateRgb(color, LAND)(DIM) : color;
+      out[geoid] = { fill, dark: isDark(fill) };
+    }
+    return out;
+  }, [counties, values, metric, colorScale, countyId]);
 
   // Only the companies open by the selected year. One with no known opening year can't be placed
   // on the timeline, so it stays hidden.
@@ -256,6 +403,24 @@ export default function BayMap({
       },
     [companies, year],
   );
+
+  // The companies shown, at zoom 1 (two at the same spot moved apart, so that fully zoomed in each has
+  // its own logo), and their markers at the current zoom: re-clustered only when the zoom changes (a
+  // pan moves them all alike).
+  const points = useMemo(
+    () =>
+      projection && openCompanies
+        ? spreadApart(
+            openCompanies.features.map((f) => {
+              const [x, y] = projection(f.geometry.coordinates);
+              return { x, y, at: f.geometry.coordinates, company: f.properties };
+            }),
+            MAX_ZOOM,
+          )
+        : [],
+    [projection, openCompanies],
+  );
+  const markers = useMemo(() => clusterCompanies(points, transform.k), [points, transform.k]);
 
   const labels = useMemo(
     () =>
@@ -270,34 +435,41 @@ export default function BayMap({
             countyWidths: shapes.countyWidths,
             places,
             shields,
-            companies: openCompanies,
+            points,
+            markers,
             obstacles: overlayBoxes(wrapRef.current),
           })
         : [],
-    [projection, transform, size, countyId, counties, shapes, places, shields, openCompanies],
+    [projection, transform, size, countyId, counties, shapes, places, shields, points, markers],
   );
 
-  // Tooltip at the pointer, for a county ({ geoid }) or a company HQ ({ company }).
+  // After each render, the label layer holds labels placed for `transform`: line it up with the
+  // live view (which may have moved on since) and lay the map at that view.
+  useLayoutEffect(() => {
+    placedAt.current = transform;
+    paint();
+  }, [labels, transform, shapes, paint]);
+
+  // Tooltip at the pointer, for a county, a company or a bubble. It lives in a store, so moving the
+  // pointer re-renders only the tooltip, not the map.
   const pointerTip = (what, e) => {
     if (gesturing.current) return;
     const r = wrapRef.current.getBoundingClientRect();
-    setTip({ ...what, x: e.clientX - r.left - wrapRef.current.clientLeft, y: e.clientY - r.top - wrapRef.current.clientTop });
+    tips.set({ ...what, x: e.clientX - r.left - wrapRef.current.clientLeft, y: e.clientY - r.top - wrapRef.current.clientTop });
   };
+  const hideTip = () => tips.set(null);
   // Keyboard focus shows the tooltip at the county's centre (mouse users already have one).
   const focusTip = (county, e) => {
     if (!e.target.matches(':focus-visible')) return;
-    const [x, y] = transform.apply(shapes.path.centroid(mainPolygon(county.feature)));
-    setTip({ geoid: county.geoid, x, y });
+    const [x, y] = view.current.apply(shapes.path.centroid(mainPolygon(county.feature)));
+    tips.set({ geoid: county.geoid, x, y });
   };
   const pick = (geoid) => {
-    setTip(null); // the map is about to fly away from under the pointer
+    tips.set(null); // the map is about to fly away from under the pointer
     onPickCounty(geoid);
   };
 
-  const shapeOf = (geoid) => shapes?.counties.find((c) => c.geoid === geoid);
-  const selected = countyId && shapeOf(countyId);
-  const hovered = tip?.geoid && tip.geoid !== countyId && shapeOf(tip.geoid);
-  const tipCounty = tip?.geoid && shapeOf(tip.geoid);
+  const selected = countyId && shapes?.counties.find((c) => c.geoid === countyId);
 
   const k = transform.k;
   const zoomClass = k < SHOW.casings ? 'zoom-far' : k < 4 ? 'zoom-mid' : 'zoom-near';
@@ -308,17 +480,18 @@ export default function BayMap({
       l.strong && 'is-strong',
       l.major && 'is-major',
       l.landmark && 'is-landmark',
-      l.geoid && isDark(fillFor(l.geoid)) && 'on-dark',
+      l.geoid && fills[l.geoid]?.dark && 'on-dark',
     ]
       .filter(Boolean)
       .join(' ');
 
   return (
     <section ref={wrapRef} className="map-wrap" aria-label="Map of Bay Area counties">
-      <svg ref={svgRef} className={`map ${zoomClass}`} width={size?.width} height={size?.height}>
-        {shapes && (
-          <>
-            <g transform={`translate(${transform.x},${transform.y}) scale(${transform.k})`}>
+      <div ref={stageRef} className="map-stage">
+        <svg className={`map ${zoomClass}`} width={size?.width} height={size?.height}>
+          {shapes && (
+            /* Its transform is set by paint(), so a pan or zoom doesn't re-render it. */
+            <g ref={baseRef}>
               {shapes.counties.map((c) => {
                 const name = c.feature.properties.name;
                 return (
@@ -326,7 +499,7 @@ export default function BayMap({
                     key={c.geoid}
                     className="county"
                     d={c.d}
-                    style={{ fill: fillFor(c.geoid) }}
+                    style={{ fill: fills[c.geoid]?.fill }}
                     tabIndex={0}
                     role="button"
                     aria-pressed={c.geoid === countyId}
@@ -340,9 +513,9 @@ export default function BayMap({
                     }}
                     onPointerEnter={(e) => pointerTip({ geoid: c.geoid }, e)}
                     onPointerMove={(e) => pointerTip({ geoid: c.geoid }, e)}
-                    onPointerLeave={() => setTip(null)}
+                    onPointerLeave={hideTip}
                     onFocus={(e) => focusTip(c, e)}
-                    onBlur={() => setTip(null)}
+                    onBlur={hideTip}
                   />
                 );
               })}
@@ -368,35 +541,39 @@ export default function BayMap({
               {shapes.context && <path className="map-context" d={shapes.context} />}
               <path className="map-borders" d={shapes.inner} />
               <path className="map-coast" d={shapes.outer} />
-              {hovered && <path className="map-outline map-outline--hover" d={hovered.d} />}
+              <HoverOutline tips={tips} shapes={shapes} countyId={countyId} />
               {selected && <path className="map-outline map-outline--selected" d={selected.d} />}
             </g>
-            <g aria-hidden="true">
-              {labels
-                .filter((l) => l.moved)
-                .map((l) => (
-                  <g key={`leader:${l.key}`} className="hq-leader">
-                    <line x1={l.ax} y1={l.ay} x2={l.x} y2={l.y} />
-                    <circle cx={l.ax} cy={l.ay} r="2" />
-                  </g>
-                ))}
+          )}
+        </svg>
+        <svg ref={labelsRef} className="map-labels" width={size?.width} height={size?.height} aria-hidden="true">
+          {shapes && (
+            <>
               {labels.map((l) =>
-                l.kind === 'hq' ? (
+                l.kind === 'cluster' ? (
                   <g
                     key={l.key}
-                    className={[
-                      'hq',
-                      `hq--${l.company.kind ?? 'hq'}`,
-                      l.company.approx && 'hq--approx',
-                      l.hidden.length > 0 && k < MAX_ZOOM && 'hq--zoomable',
-                    ]
-                      .filter(Boolean)
-                      .join(' ')}
+                    className="hq-cluster"
                     transform={`translate(${l.x} ${l.y})`}
-                    onPointerEnter={(e) => pointerTip({ company: l.company, hidden: l.hidden }, e)}
-                    onPointerMove={(e) => pointerTip({ company: l.company, hidden: l.hidden }, e)}
-                    onPointerLeave={() => setTip(null)}
-                    onClick={() => l.hidden.length > 0 && k < MAX_ZOOM && zoomToCompanies([l.at, ...l.hidden.map((h) => h.at)])}
+                    onPointerEnter={(e) => pointerTip({ cluster: l }, e)}
+                    onPointerMove={(e) => pointerTip({ cluster: l }, e)}
+                    onPointerLeave={hideTip}
+                    onClick={() => openCluster(l)}
+                  >
+                    <circle className="hq-cluster__halo" r={l.r + 3.5} />
+                    <circle className="hq-cluster__disc" r={l.r} />
+                    <text dy="0.36em" textAnchor="middle" style={{ fontSize: l.members.length > 99 ? 10.5 : 12 }}>
+                      {l.members.length}+
+                    </text>
+                  </g>
+                ) : l.kind === 'hq' ? (
+                  <g
+                    key={l.key}
+                    className={['hq', `hq--${l.company.kind ?? 'hq'}`, l.company.approx && 'hq--approx'].filter(Boolean).join(' ')}
+                    transform={`translate(${l.x} ${l.y})`}
+                    onPointerEnter={(e) => pointerTip({ company: l.company, nudged: l.nudged }, e)}
+                    onPointerMove={(e) => pointerTip({ company: l.company, nudged: l.nudged }, e)}
+                    onPointerLeave={hideTip}
                   >
                     <circle className="hq__shadow" r={l.r} cy="1.2" />
                     <circle className="hq__badge" r={l.r} />
@@ -412,14 +589,6 @@ export default function BayMap({
                       <text className="hq__initials" dy="0.35em" textAnchor="middle" style={{ fontSize: l.r * 0.82 }}>
                         {l.initials}
                       </text>
-                    )}
-                    {l.hidden.length > 0 && (
-                      <g className="hq__more" transform={`translate(${l.r * 0.72} ${-l.r * 0.72})`}>
-                        <rect x={-1} y={-6.5} width={moreWidth(l.hidden.length)} height={13} rx={6.5} />
-                        <text x={moreWidth(l.hidden.length) / 2 - 1} dy="0.35em" textAnchor="middle">
-                          +{l.hidden.length}
-                        </text>
-                      </g>
                     )}
                   </g>
                 ) : l.kind === 'shield' ? (
@@ -451,52 +620,13 @@ export default function BayMap({
                   </g>
                 ),
               )}
-            </g>
-          </>
-        )}
-      </svg>
-
-      {(tipCounty || tip?.company) && (
-        <div
-          className={`map-tip map-panel${tip.y < 70 ? ' map-tip--below' : ''}`}
-          style={{ left: Math.min(Math.max(tip.x, 130), size.width - 130), top: tip.y }}
-          aria-hidden="true"
-        >
-          {tipCounty ? (
-            <>
-              <strong>{tipCounty.feature.properties.name} County</strong>
-              <br />
-              {metric.label}: {formatValue(valueOf(tip.geoid), metric.format)}
-            </>
-          ) : (
-            <>
-              <strong>{tip.company.name}</strong>
-              <br />
-              {tip.company.kind === 'office' ? 'Office' : 'Headquarters'}
-              {tip.company.city ? ` · ${tip.company.city}` : ''}
-              {tip.company.opened != null && ` · ${tip.company.opened_basis === 'founded' ? 'founded' : 'opened'} ${tip.company.opened}`}
-              <br />
-              <span className="map-tip__meta">
-                {tip.company.public ? tip.company.ticker : tip.company.parent ? `Part of ${tip.company.parent}` : 'Private company'}
-                {tip.company.approx && (
-                  <>
-                    <br />
-                    Street address not public: shown at the city center
-                  </>
-                )}
-                <br />
-                Source: {tip.company.source}
-              </span>
-              {tip.hidden?.length > 0 && (
-                <span className="map-tip__more">
-                  +{tip.hidden.length} more here: {tip.hidden.slice(0, 5).map((h) => h.name).join(', ')}
-                  {tip.hidden.length > 5 ? ', …' : ''}
-                  {k < MAX_ZOOM && <em>Click to zoom in</em>}
-                </span>
-              )}
             </>
           )}
-        </div>
+        </svg>
+      </div>
+
+      {size && (
+        <MapTip tips={tips} shapes={shapes} width={size.width} metric={metric} valueOf={valueOf} />
       )}
 
       <div className="zoom-ctl map-panel">
