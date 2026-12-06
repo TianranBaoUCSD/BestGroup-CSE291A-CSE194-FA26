@@ -20,7 +20,7 @@ export const DATASETS = {
     defaultMetric: 'median_home_value',
     metrics: [
       { key: 'median_home_value', label: 'Median home value', format: 'usd' },
-      { key: 'median_gross_rent', label: 'Median gross rent', format: 'usd' },
+      { key: 'median_gross_rent', label: 'Typical Rent Price', format: 'usd' },
       { key: 'owner_occupied_pct', label: 'Homeownership rate', format: 'pct' },
       { key: 'vacancy_rate_pct', label: 'Vacancy rate', format: 'pct' },
     ],

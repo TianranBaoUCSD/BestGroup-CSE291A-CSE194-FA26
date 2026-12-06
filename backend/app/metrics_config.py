@@ -12,7 +12,7 @@ DATASETS: dict[str, dict] = {
             # Zillow ZHVI: a typical home value, not a true median sale price.
             "median_home_value": {"label": "Median home value", "format": "usd", "column": "zhvi_usd"},
             # Zillow ZORI: a typical market rent, not Census gross rent. Starts in 2015.
-            "median_gross_rent": {"label": "Median gross rent", "format": "usd", "column": "zori_usd"},
+            "median_gross_rent": {"label": "Typical Rent Price", "format": "usd", "column": "zori_usd"},
             "owner_occupied_pct": {"label": "Homeownership rate", "format": "pct"},
             "vacancy_rate_pct": {"label": "Vacancy rate", "format": "pct"},
             "fhfa_hpi_2000_base": {"label": "House price index (2000 = 100)", "format": "int", "column": "fhfa_hpi_2000_base"},

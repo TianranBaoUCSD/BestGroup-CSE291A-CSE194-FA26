@@ -16,9 +16,9 @@
   --map-land-edge: #d6cbbd;
   --radius: 16px;
   --shadow-map: 0 2px 6px rgba(60, 40, 25, 0.18), 0 1px 2px rgba(60, 40, 25, 0.12);
-  --font-body: 'DM Sans', system-ui, sans-serif;
-  --font-display: 'Fraunces', Georgia, serif;
-  --font-map: Roboto, Arial, sans-serif;
+  --font-body: 'Space Grotesk', system-ui, sans-serif;
+  --font-display: 'Space Grotesk', system-ui, sans-serif;
+  --font-map: 'Space Grotesk', Arial, sans-serif;
 }
 
 * { box-sizing: border-box; }
@@ -31,22 +31,48 @@ button, input, select { font: inherit; }
   clip: rect(0 0 0 0); white-space: nowrap;
 }
 
-.page { min-height: 100vh; padding: 32px 24px 48px; }
-.container { max-width: 1280px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+.page { min-height: 100vh; padding: 24px 28px 28px; }
+.container { display: flex; flex-direction: column; gap: 18px; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); }
 .error { margin: 0; padding: 12px 16px; border-radius: 10px; background: #fbe4dc; color: #7a2412; }
 
 /* ---- Header --------------------------------------------------------------- */
 .header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 32px; }
 .header__titles { display: flex; flex-direction: column; gap: 8px; }
-.eyebrow { margin: 0; font-size: 13px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); }
+.eyebrow { margin: 0; font-size: 13px; font-weight: 600; letter-spacing: 0.12em; color: var(--accent); }
 .header__title { margin: 0; font-family: var(--font-display); font-size: 40px; line-height: 1.1; font-weight: 600; letter-spacing: -0.01em; }
 .header__intro { margin: 0; max-width: 420px; font-size: 15px; line-height: 1.5; color: var(--muted); }
+/* Narrow: the buttons take their own row above the title, at the right. Wide: they end the header's row. */
+.header__actions { order: -1; flex: 1 0 100%; display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.nav-btn, .theme-menu__trigger {
+  display: inline-flex; align-items: center; height: 44px; border: 1px solid var(--line); border-radius: 999px;
+  background: var(--card); color: var(--accent-dark); cursor: pointer; transition: background 0.15s ease, border-color 0.15s ease;
+}
+.nav-btn { gap: 8px; padding: 0 18px 0 16px; font-size: 15px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.theme-menu__trigger { gap: 3px; padding: 0 10px 0 12px; }
+.nav-btn:hover, .theme-menu__trigger:hover, .theme-menu__trigger[aria-expanded='true'] { background: #f4e7d7; border-color: #d9c3a8; }
+.theme-menu { position: relative; }
+.theme-menu__chevron { color: var(--muted); transition: transform 0.15s ease; }
+.theme-menu__trigger[aria-expanded='true'] .theme-menu__chevron { transform: rotate(180deg); }
+.theme-menu__list {
+  position: absolute; z-index: 1200; top: calc(100% + 6px); right: 0; min-width: 196px; margin: 0; padding: 6px; list-style: none;
+  background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(58, 42, 31, 0.16), 0 1px 3px rgba(58, 42, 31, 0.12);
+}
+.theme-menu__item {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 0 10px; border: none; border-radius: 8px;
+  background: transparent; text-align: left; font-size: 14px; font-weight: 500; color: var(--ink); cursor: pointer;
+}
+.theme-menu__item > svg:first-child { flex: none; color: var(--accent); }
+.theme-menu__item:hover, .theme-menu__item:focus { background: #f4e7d7; outline: none; }
+.theme-menu__item:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+.theme-menu__item[aria-checked='true'] { font-weight: 600; color: var(--accent-dark); }
+.theme-menu__check { margin-left: auto; color: var(--accent); }
 
 /* ---- Control bar ---------------------------------------------------------- */
 .controls { padding: 18px 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 18px 32px; }
 .field { display: flex; flex-direction: column; gap: 6px; }
-.field__label { font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.field__label { font-size: 12px; font-weight: 600; letter-spacing: 0.08em; color: var(--muted); }
 
 .seg {
   position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -103,21 +129,25 @@ button, input, select { font: inherit; }
 /* ---- Map ------------------------------------------------------------------ */
 .map-wrap {
   position: relative; flex: 999 1 560px; min-width: 0; height: 640px;
-  border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; background: var(--map-water);
+  border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; overflow: clip; background: var(--map-water);
 }
-/* The stage takes the drag and scroll gestures for both layers: the map, and the labels and logos over it. */
-.map-stage { position: absolute; inset: 0; cursor: grab; }
+/* The stage takes the drag and scroll gestures for both layers: the map, and the labels and logos over it.
+   (overflow: clip, unlike hidden, can't be scrolled, e.g. by focusing a county far off screen.) */
+.map-stage { position: absolute; inset: 0; overflow: hidden; overflow: clip; cursor: grab; }
 .map-stage:active { cursor: grabbing; }
-.map, .map-labels { position: absolute; inset: 0; display: block; width: 100%; height: 100%; font-family: var(--font-map); user-select: none; }
+/* The map and its labels: each a picture of the whole pannable area at one zoom, on its own GPU layer,
+   moved and scaled to the live view by a transform (BayMap's paint), so panning and zooming don't draw
+   it again. A zoom draws it again once, when it ends. */
+.map-world { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; will-change: transform; }
+.map, .map-labels { position: absolute; display: block; overflow: visible; font-family: var(--font-map); user-select: none; }
 .map path { vector-effect: non-scaling-stroke; }
-/* During a pan or zoom the labels layer is moved as a picture (its own GPU layer, so nothing is laid
-   out or redrawn) and placed again when the gesture ends. Zoomed far from where its labels were
-   placed it fades out instead of stretching. Only the logos take the pointer. */
-.map-labels { pointer-events: none; transform-origin: 0 0; will-change: transform; transition: opacity 0.15s ease-out; }
-.map-labels .hq, .map-labels .hq-cluster { pointer-events: auto; }
-.map-labels.is-stale { opacity: 0; transition-duration: 0.08s; }
-.map-labels.is-stale .hq, .map-labels.is-stale .hq-cluster { pointer-events: none; }
-@media (prefers-reduced-motion: reduce) { .map-labels { transition: none; } }
+/* Zoomed far from where they were placed, the labels fade out instead of stretching (an opacity change
+   on their own layer: nothing redrawn). Only the logos take the pointer. */
+.map-world--labels { pointer-events: none; transition: opacity 0.15s ease-out; }
+.map-world--labels .hq, .map-world--labels .hq-cluster { pointer-events: auto; }
+.map-world--labels.is-stale { opacity: 0; transition-duration: 0.08s; }
+.map-world--labels.is-stale .hq, .map-world--labels.is-stale .hq-cluster { pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .map-world--labels { transition: none; } }
 .map-context { fill: var(--map-land); stroke: var(--map-land-edge); stroke-width: 0.75px; stroke-linejoin: round; pointer-events: none; }
 
 /* Highways: a pale line on a soft dark casing, so they read on any fill and over water (bridges). */
@@ -237,17 +267,13 @@ button, input, select { font: inherit; }
 .search input { flex: 1; min-width: 0; border: none; outline: none; background: transparent; font-family: var(--font-map); font-size: 15px; color: var(--ink); }
 .search__miss { margin: 0; padding: 6px 12px; border-radius: 8px; font-size: 13px; color: var(--muted); }
 
-.chip-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.crumbs { display: flex; flex-wrap: wrap; gap: 6px; }
-.chip--toggle { gap: 6px; color: var(--muted); }
-.chip--toggle.is-on { color: var(--accent-dark); border-color: var(--accent); background: #fbf3ea; }
-.chip--toggle svg { flex: none; }
 .chip {
   display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 18px;
   border: 1px solid var(--line); font-family: var(--font-map); font-size: 13px; font-weight: 500; color: var(--ink); cursor: pointer;
 }
 button.chip:hover { background: var(--bg); }
-.chip--active { background: var(--accent); border-color: var(--accent); color: var(--card); cursor: default; }
+.chip--reset { gap: 6px; }
+.chip--reset svg { flex: none; }
 
 .icon-btn { width: 44px; height: 44px; border: none; border-radius: 8px; display: flex; align-items: center; justify-content: center; cursor: pointer; }
 .icon-btn:hover { background: var(--bg); }
@@ -273,8 +299,10 @@ button.chip:hover { background: var(--bg); }
 .details__note { margin: -4px 2px 0; font-size: 13px; line-height: 1.5; color: var(--muted); }
 
 .metric-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+/* A box left alone in its row (its neighbour has no figure this year) takes the whole row. */
+.metric:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .metric { padding: 14px; border-radius: 12px; display: flex; flex-direction: column; gap: 6px; }
-.metric__label { font-size: 12px; font-weight: 600; line-height: 1.3; letter-spacing: 0.03em; text-transform: uppercase; color: var(--muted); }
+.metric__label { font-size: 12px; font-weight: 600; line-height: 1.3; letter-spacing: 0.03em; color: var(--muted); }
 .metric__value { font-family: var(--font-display); font-size: 24px; font-weight: 600; }
 
 .race-card { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
@@ -304,6 +332,27 @@ button.chip:hover { background: var(--bg); }
 }
 .list-btn:hover { background: #f4e7d7; }
 .list-btn.is-active { border-color: var(--accent); background: #ead7c1; }
+
+/* ---- Wide screens: the page fills the window ------------------------------ */
+/* The header, then the controls with the year slider across the whole page; below them the map takes
+   all the room left on the left, and the figures run down the right side. Both end at the window's
+   bottom edge, and the figures scroll on their own if their cards don't fit. A window too short for a
+   useful map scrolls instead. */
+@media (min-width: 900px) {
+  .page { display: flex; flex-direction: column; height: 100vh; height: 100dvh; min-height: 700px; }
+  .container { flex: 1; min-height: 0; }
+  /* The header and the controls stay one row each, leaving the height to the map. */
+  .header { flex-wrap: nowrap; }
+  .header__title { font-size: clamp(28px, 2.6vw, 40px); }
+  .header__intro { flex: 0 1 340px; margin-left: auto; }
+  .header__actions { order: 0; flex: none; align-self: flex-start; }
+  .timeline { flex-basis: 300px; }
+  .main { flex: 1; min-height: 0; flex-wrap: nowrap; align-items: stretch; }
+  .map-wrap { flex: 1 1 0; height: auto; }
+  .details { flex: 0 0 clamp(320px, 24vw, 420px); min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+  .details > * { flex-shrink: 0; }
+  .details > .list-card { flex-grow: 1; } /* the last card reaches down to the map's bottom edge */
+}
 
 /* ---- Small screens -------------------------------------------------------- */
 @media (max-width: 700px) {

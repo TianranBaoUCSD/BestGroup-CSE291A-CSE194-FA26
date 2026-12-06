@@ -2,7 +2,7 @@ import { geoContains } from 'd3-geo';
 import { BRIDGE_LABELS, CITY_LABELS, COUNTY_LABELS, PLACE_NAME_ZOOM, WATER_LABELS } from './places.js';
 
 // Must match the .map-label--* rules in styles.css (letter-spacing in px).
-const FONT = 'Roboto, Arial, sans-serif';
+const FONT = '"Space Grotesk", Arial, sans-serif';
 const STYLES = {
   county: { font: `500 11px ${FONT}`, size: 11, spacing: 1.3 },
   water: { font: `italic 400 12px ${FONT}`, size: 12, spacing: 1 },
@@ -14,6 +14,13 @@ const STYLES = {
   hq: { font: `500 11.5px ${FONT}`, size: 11.5, spacing: 0 },
 };
 const HQ_NAME_ZOOM = 4; // company names appear next to their logos from this zoom
+// Past this zoom nothing new appears (the last, small towns' names, come in at 5.5): the map's own
+// labels, route numbers and place names, stay the ones placed for this zoom, just carried along with
+// the map, rather than being worked out again at every zoom. Only the company markers change.
+export const DETAIL_ZOOM = 6;
+const TEXT_KINDS = new Set(['county', 'water', 'bridge', 'city', 'place', 'shield']);
+/** The map's own labels (not the company markers or names), to keep from DETAIL_ZOOM on. */
+export const mapText = (labels) => labels.filter((l) => TEXT_KINDS.has(l.kind));
 const HQ_BEFORE_COUNTIES_ZOOM = 3; // from this zoom, company names win over county names
 // Where a county's name may go if a company marker covers its spot, in name widths and heights.
 const COUNTY_NUDGE = [[0, 0], [0, -1.4], [0, 1.4], [-0.75, 0], [0.75, 0], [0, -2.8], [0, 2.8]];
@@ -33,7 +40,7 @@ const SHIELD_ZOOM = { I: 2, US: 2, SR: 3 };
 
 let ctx;
 const widths = new Map();
-document.fonts?.ready.then(() => widths.clear()); // re-measure once Roboto has loaded
+document.fonts?.ready.then(() => widths.clear()); // re-measure once Space Grotesk has loaded
 function textWidth(text, style) {
   const key = `${style.font}|${text}`;
   if (!widths.has(key)) {
@@ -83,40 +90,37 @@ function boxGrid(boxes, cell = 64) {
 }
 
 /**
- * The labels to draw at the current zoom, in screen pixels. Company markers come first and are
- * always drawn: every company is a logo or part of a numbered bubble (see clusters.js). The text
- * labels are then tried in priority order (selected county, counties, water, bridges, big cities,
- * company names, other cities, place names, route shields) and skipped if they would overlap one
- * already placed, a marker, an `obstacle` box (the floating controls), or run off the map.
+ * The labels for the whole map at zoom k, in px at that zoom (a point p at zoom 1 is at k·p; the pan
+ * is left to the layer they're drawn on, so moving the map never places them again). Company markers
+ * come first and are always drawn: every company is a logo or part of a numbered bubble (see
+ * clusters.js). The text labels are then tried in priority order (selected county, counties, water,
+ * bridges, big cities, company names, other cities, place names, route shields) and skipped if they
+ * would overlap one already placed or a marker, or run off the map (`bounds`, at zoom k).
+ *
+ * Each of the map's own labels records `pin`, the point (at zoom 1) it is placed around, so that
+ * `frozen` ({ k, labels }: mapText of the labels placed at an earlier zoom) can be carried to zoom k
+ * unchanged: each moved with its pin, the same size, and hidden only where a company marker or name
+ * now covers it.
  *
  * countyWidths: { geoid: width in px at zoom 1 }, to tell whether a county's name fits.
  * shields: [{ route: "I-280", at: [lon, lat] }], most important routes first.
  * points: the companies shown, [{ x, y, company }] at zoom 1, best known first.
- * markers: clusterCompanies(points, transform.k).
+ * markers: clusterCompanies(points, k).
  */
-export function placeLabels({
-  projection,
-  transform,
-  width,
-  height,
-  countyId,
-  counties,
-  countyWidths,
-  places,
-  shields,
-  points,
-  markers,
-  obstacles = [],
-}) {
-  const k = transform.k;
+export function placeLabels({ projection, k, bounds, countyId, counties, countyWidths, places, shields, points, markers, frozen }) {
   const shown = (l) => k >= (l.minZoom ?? 1);
-  const screen = (at) => transform.apply(projection(at));
-  const boxes = boxGrid(obstacles);
+  const screen = (at) => {
+    const [x, y] = projection(at);
+    return [x * k, y * k];
+  };
+  const pinOf = (at) => projection(at);
+  const boxes = boxGrid([]);
   const out = [];
   const hits = (b) => Object.assign(overlaps(b), { box: b });
-  const free = (b) => b[0] >= 0 && b[1] >= 0 && b[2] <= width && b[3] <= height && !boxes.some(hits(b));
+  const free = (b) => b[0] >= bounds[0] && b[1] >= bounds[1] && b[2] <= bounds[2] && b[3] <= bounds[3] && !boxes.some(hits(b));
   const add = (box, label) => {
     boxes.push(box);
+    label.box = box;
     out.push(label);
   };
   // A box of the given size around (x, y), for text drawn with that anchor.
@@ -154,6 +158,7 @@ export function placeLabels({
           geoid: l.geoid,
           strong: isSelected(l),
           muted: Boolean(countyId) && !isSelected(l),
+          pin: pinOf(l.at),
         });
       }
     }
@@ -170,12 +175,9 @@ export function placeLabels({
     logos.push(label);
     discs.push(label);
   };
-  const onScreen = (x, y, r) => x > -r && y > -r && x < width + r && y < height + r;
   for (const m of markers ?? []) {
-    const x = m.x + transform.x;
-    const y = m.y + transform.y;
-    if (!onScreen(x, y, m.r)) continue;
-    else if (m.members.length === 1) logo(m.members[0], x, y, m.r);
+    const { x, y } = m;
+    if (m.members.length === 1) logo(m.members[0], x, y, m.r);
     else {
       discs.push({ x, y, r: m.r });
       add([x - m.r - 1, y - m.r - 1, x + m.r + 1, y + m.r + 1], {
@@ -207,6 +209,19 @@ export function placeLabels({
     }
   };
 
+  // From DETAIL_ZOOM on: the map's labels placed then, carried to this zoom. Company names come first
+  // here, since the markers they go with have changed; a label they or a marker now cover is hidden.
+  if (frozen) {
+    placeNames();
+    const s = k - frozen.k;
+    for (const l of frozen.labels) {
+      const [dx, dy] = [s * l.pin[0], s * l.pin[1]];
+      const box = [l.box[0] + dx, l.box[1] + dy, l.box[2] + dx, l.box[3] + dy];
+      if (free(box)) add(box, { ...l, x: l.x + dx, y: l.y + dy, dot: l.dot && [l.dot[0] + dx, l.dot[1] + dy] });
+    }
+    return out;
+  }
+
   // Zoomed in, company names matter more than the name of the county they sit in.
   const hqFirst = k >= HQ_BEFORE_COUNTIES_ZOOM;
   if (!hqFirst) placeCounties();
@@ -214,7 +229,7 @@ export function placeLabels({
   for (const l of WATER_LABELS.filter(shown)) {
     const [x, y] = screen(l.at);
     const box = textBox(x, y, textWidth(l.text, STYLES.water), STYLES.water.size, 'middle');
-    if (free(box)) add(box, { key: `water:${l.text}`, kind: 'water', text: l.text, x, y, anchor: 'middle' });
+    if (free(box)) add(box, { key: `water:${l.text}`, kind: 'water', text: l.text, x, y, anchor: 'middle', pin: pinOf(l.at) });
   }
 
   // Bridges: written along the span, just off the road. Steep spans get a level label beside them.
@@ -243,7 +258,7 @@ export function placeLabels({
       box = [cx - hx, cy - hy, cx + hx, cy + hy];
       label = { x: cx, y: cy, anchor: 'middle', angle };
     }
-    if (free(box)) add(box, { key: `bridge:${l.text}`, kind: 'bridge', text: l.text, ...label });
+    if (free(box)) add(box, { key: `bridge:${l.text}`, kind: 'bridge', text: l.text, ...label, pin: pinOf(l.at) });
   }
 
   // Cities: the name goes right of the dot, else left, below or above, whichever is free.
@@ -300,6 +315,7 @@ export function placeLabels({
       major: Boolean(l.major),
       landmark: Boolean(l.landmark),
       muted: Boolean(l.outside),
+      pin: pinOf(l.at),
     });
   };
   CITY_LABELS.filter(bigCity).forEach(placeCity);
@@ -315,7 +331,7 @@ export function placeLabels({
     if (k < PLACE_NAME_ZOOM[kind] || curated.has(name)) return;
     const [x, y] = screen(at);
     const box = textBox(x, y, textWidth(name, STYLES.place), STYLES.place.size, 'middle');
-    if (free(box)) add(box, { key: `place:${i}`, kind: 'place', text: name, x, y, anchor: 'middle', geoid: countyAt(counties, at) });
+    if (free(box)) add(box, { key: `place:${i}`, kind: 'place', text: name, x, y, anchor: 'middle', geoid: countyAt(counties, at), pin: pinOf(at) });
   });
 
   // Route shields, spaced out so each highway's number repeats only every SHIELD_GAP px.
@@ -331,7 +347,7 @@ export function placeLabels({
     const box = [x - w / 2 - 1, y - h / 2 - 1, x + w / 2 + 1, y + h / 2 + 1];
     if (!free(box)) return;
     placedShields.set(s.route, [...same, [x, y]]);
-    add(box, { key: `shield:${i}`, kind: 'shield', type, text: num, x, y, w, h });
+    add(box, { key: `shield:${i}`, kind: 'shield', type, text: num, x, y, w, h, pin: pinOf(s.at) });
   });
 
   return out;

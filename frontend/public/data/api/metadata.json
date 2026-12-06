@@ -39,7 +39,7 @@
           "column": "zhvi_usd"
         },
         "median_gross_rent": {
-          "label": "Median gross rent",
+          "label": "Typical Rent Price",
           "format": "usd",
           "column": "zori_usd"
         },

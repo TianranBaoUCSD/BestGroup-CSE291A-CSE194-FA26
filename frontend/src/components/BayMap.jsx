@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { rgb } from 'd3-color';
 import { geoMercator, geoPath } from 'd3-geo';
 import { interpolateRgb } from 'd3-interpolate';
@@ -10,7 +10,7 @@ import { NO_DATA_COLOR } from '../lib/colors.js';
 import { formatValue } from '../lib/format.js';
 import { mainPolygon, splitBorders } from '../lib/geo.js';
 import { clusterCompanies, spreadApart, zoomToSeparate } from '../lib/clusters.js';
-import { LINE_GAP, placeLabels } from '../lib/labels.js';
+import { DETAIL_ZOOM, LINE_GAP, mapText, placeLabels } from '../lib/labels.js';
 
 const MAX_ZOOM = 32; // close enough to tell apart the companies in one downtown block
 const MAX_FIT_ZOOM = 8; // keeps San Francisco from filling the map past the boundaries' detail
@@ -23,11 +23,17 @@ const SHOW = { casings: 2, highways: 2, places: 2.5 };
 const LAND = '#ECE5DA'; // same as --map-land in styles.css
 const DIM = 0.6; // how far the other counties fade toward LAND while one is selected
 
-// While a pan or zoom is under way nothing is re-rendered: the map layer is moved with an SVG
-// transform and the labels layer, as a picture, with a CSS one; labels and logos are placed again
-// only once the gesture ends. Zoomed further than this from where they were placed, the labels
+// The map is drawn as two pictures, each for the whole area it can be panned over at one zoom: the
+// map itself, and its labels with the company markers. Each is its own GPU layer, moved and scaled to
+// the live view without being drawn again (see paint). A pan never draws anything again; a zoom draws
+// them again, crisp, once it ends. Zoomed further than this from where they were drawn, the labels
 // would look stretched, so they fade out until then.
 const STALE_LABEL_ZOOM = 1.3;
+// During one long zoom the map is drawn again on the way, before its picture gets too blurry (zoomed
+// in this much) or too fine (zoomed out to a quarter).
+const REDRAW_ZOOM = 2;
+// After a zoom by hand, wait this long for the next one (the next wheel notch) before drawing again.
+const SETTLE_MS = 200;
 
 const prefersReducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
@@ -36,17 +42,6 @@ function isDark(fill) {
   const lin = (c) => ((c /= 255) <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
   const { r, g, b } = rgb(fill);
   return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b) < 0.21;
-}
-
-/** Boxes of the controls floating over the map, so labels aren't placed underneath them. */
-function overlayBoxes(wrap) {
-  const r = wrap.getBoundingClientRect();
-  const dx = r.left + wrap.clientLeft;
-  const dy = r.top + wrap.clientTop;
-  return [...wrap.querySelectorAll('.map-panel:not(.map-tip), .chip, .map-credit')].map((el) => {
-    const b = el.getBoundingClientRect();
-    return [b.left - dx, b.top - dy, b.right - dx, b.bottom - dy];
-  });
 }
 
 /** A value outside React state, so changing it re-renders only the components that read it. */
@@ -156,6 +151,89 @@ function MapTip({ tips, shapes, width, metric, valueOf }) {
   );
 }
 
+/**
+ * The labels layer's contents: re-rendered only when the labels or the fills under them change, not
+ * when the map is drawn again or moved. `on` holds the current event handlers.
+ */
+const MapLabels = memo(function MapLabels({ labels, fills, on }) {
+  const labelClass = (l) =>
+    [
+      `map-label map-label--${l.kind}`,
+      l.muted && 'is-muted',
+      l.strong && 'is-strong',
+      l.major && 'is-major',
+      l.landmark && 'is-landmark',
+      l.geoid && fills[l.geoid]?.dark && 'on-dark',
+    ]
+      .filter(Boolean)
+      .join(' ');
+  return labels.map((l) =>
+    l.kind === 'cluster' ? (
+      <g
+        key={l.key}
+        className="hq-cluster"
+        transform={`translate(${l.x} ${l.y})`}
+        onPointerEnter={(e) => on.current.pointerTip({ cluster: l }, e)}
+        onPointerMove={(e) => on.current.pointerTip({ cluster: l }, e)}
+        onPointerLeave={() => on.current.hideTip()}
+        onClick={() => on.current.openCluster(l)}
+      >
+        <circle className="hq-cluster__halo" r={l.r + 3.5} />
+        <circle className="hq-cluster__disc" r={l.r} />
+        <text dy="0.36em" textAnchor="middle" style={{ fontSize: l.members.length > 99 ? 10.5 : 12 }}>
+          {l.members.length}+
+        </text>
+      </g>
+    ) : l.kind === 'hq' ? (
+      <g
+        key={l.key}
+        className={['hq', `hq--${l.company.kind ?? 'hq'}`, l.company.approx && 'hq--approx'].filter(Boolean).join(' ')}
+        transform={`translate(${l.x} ${l.y})`}
+        onPointerEnter={(e) => on.current.pointerTip({ company: l.company, nudged: l.nudged }, e)}
+        onPointerMove={(e) => on.current.pointerTip({ company: l.company, nudged: l.nudged }, e)}
+        onPointerLeave={() => on.current.hideTip()}
+      >
+        <circle className="hq__shadow" r={l.r} cy="1.2" />
+        <circle className="hq__badge" r={l.r} />
+        {l.company.icon ? (
+          <image href={`${import.meta.env.BASE_URL}${l.company.icon}`} x={-l.r * 0.64} y={-l.r * 0.64} width={l.r * 1.28} height={l.r * 1.28} />
+        ) : (
+          <text className="hq__initials" dy="0.35em" textAnchor="middle" style={{ fontSize: l.r * 0.82 }}>
+            {l.initials}
+          </text>
+        )}
+      </g>
+    ) : l.kind === 'shield' ? (
+      <g key={l.key} className={`map-shield map-shield--${l.type}`}>
+        <rect x={l.x - l.w / 2} y={l.y - l.h / 2} width={l.w} height={l.h} rx={l.type === 'SR' ? l.h / 2 : 3} />
+        <text x={l.x} y={l.y} dy="0.35em" textAnchor="middle">
+          {l.text}
+        </text>
+      </g>
+    ) : (
+      <g key={l.key} className={labelClass(l)}>
+        {l.dot && <circle cx={l.dot[0]} cy={l.dot[1]} r={l.major ? 3.2 : 2.5} />}
+        <text
+          x={l.x}
+          y={l.y}
+          dy={l.lines ? undefined : '0.35em'}
+          textAnchor={l.anchor}
+          transform={l.angle ? `rotate(${l.angle} ${l.x} ${l.y})` : undefined}
+        >
+          {l.lines
+            ? l.lines.map((line, i) => (
+                // Lines stacked and centred on y.
+                <tspan key={line} x={l.x} dy={`${i ? LINE_GAP : 0.35 - (LINE_GAP * (l.lines.length - 1)) / 2}em`}>
+                  {line}
+                </tspan>
+              ))
+            : l.text}
+        </text>
+      </g>
+    ),
+  );
+});
+
 function useElementSize(ref) {
   const [size, setSize] = useState(null);
   useLayoutEffect(() => {
@@ -195,11 +273,13 @@ export default function BayMap({
   const wrapRef = useRef(null);
   const stageRef = useRef(null); // takes the pan/zoom gestures for both layers
   const size = useElementSize(wrapRef);
-  // `transform` is the view the labels are placed for: it changes once a pan or zoom ends.
-  // `view` follows the gesture itself and moves the drawn layers directly (see paint).
-  const [transform, setTransform] = useState(zoomIdentity);
+  // The zooms the two pictures are drawn at: `baseK` the map, `labelK` its labels and the company
+  // markers. `view` is the live pan and zoom, which the pictures are fitted to (see paint).
+  const [baseK, setBaseK] = useState(1);
+  const [labelK, setLabelK] = useState(1);
   const view = useRef(zoomIdentity);
-  const placedAt = useRef(zoomIdentity); // the view the labels on screen were placed for
+  const drawn = useRef({ base: 1, labels: 1 }); // the zooms of the pictures now on screen
+  const asked = useRef({ base: 1, labels: 1 }); // the zooms last asked for (drawn at the next render)
   const baseRef = useRef(null);
   const labelsRef = useRef(null);
   const [tips] = useState(createStore); // tooltip: { geoid }, { company } or { cluster }, with x, y in map pixels
@@ -259,44 +339,70 @@ export default function BayMap({
     };
   }, [projection, counties, context, borders, roads, placeBorders]);
 
+  // The area the map can be panned over, at zoom 1 ([x0, y0, x1, y1]): the pictures cover all of it.
+  const world = useMemo(() => {
+    if (!projection) return null;
+    const [[west, south], [east, north]] = PAN_BOUNDS;
+    const [x0, y0] = projection([west, north]);
+    const [x1, y1] = projection([east, south]);
+    return [Math.min(x0, 0), Math.min(y0, 0), Math.max(x1, size.width), Math.max(y1, size.height)];
+  }, [projection, size]);
+
   // ---- Pan and zoom ---------------------------------------------------------
   const zoomer = useMemo(() => d3Zoom().scaleExtent([1, MAX_ZOOM]).clickDistance(4), []);
   const gesturing = useRef(false); // the user is dragging or scrolling the map
 
-  // Move the drawn map to the live view, and the labels layer with it (its labels were placed for an
-  // earlier view), without re-rendering anything. Runs on every pan/zoom event. The labels layer
-  // moves by CSS transform on its own compositing layer: no SVG text is laid out again.
+  // Fit both pictures to the live view: a CSS transform on each one's GPU layer, so nothing is drawn,
+  // laid out or re-rendered. Runs on every pan/zoom event.
   const paint = useCallback(() => {
     const t = view.current;
-    const p = placedAt.current;
-    baseRef.current?.setAttribute('transform', `translate(${t.x},${t.y}) scale(${t.k})`);
-    const layer = labelsRef.current;
-    if (!layer) return;
-    const s = t.k / p.k;
-    layer.style.transform = `translate(${t.x - p.x * s}px, ${t.y - p.y * s}px) scale(${s})`;
-    layer.classList.toggle('is-stale', Math.max(s, 1 / s) > STALE_LABEL_ZOOM);
+    const fit = (el, k) => el && (el.style.transform = `translate(${t.x}px, ${t.y}px) scale(${t.k / k})`);
+    fit(baseRef.current, drawn.current.base);
+    fit(labelsRef.current, drawn.current.labels);
+    const s = t.k / drawn.current.labels;
+    labelsRef.current?.classList.toggle('is-stale', Math.max(s, 1 / s) > STALE_LABEL_ZOOM);
+  }, []);
+
+  // Draw a picture again at zoom k (on the next render), unless that's the zoom it's at already.
+  const redraw = useCallback((layer, k) => {
+    if (asked.current[layer] === k) return;
+    asked.current[layer] = k;
+    (layer === 'base' ? setBaseK : setLabelK)(k);
   }, []);
 
   useEffect(() => {
     const svg = select(stageRef.current);
+    let settle;
+    let byHand = false;
     zoomer
       .on('start', (event) => {
-        gesturing.current = Boolean(event.sourceEvent);
-        if (gesturing.current) tips.set(null);
+        clearTimeout(settle);
+        byHand = Boolean(event.sourceEvent);
+        gesturing.current = byHand;
+        if (byHand) tips.set(null);
       })
       .on('zoom', (event) => {
         view.current = event.transform;
         paint();
+        const s = event.transform.k / asked.current.base;
+        if (s >= REDRAW_ZOOM || s <= 1 / (2 * REDRAW_ZOOM)) redraw('base', event.transform.k);
       })
       .on('end', () => {
         gesturing.current = false;
-        // Place the labels for where the gesture left the map (once, not on every event).
-        const t = view.current;
-        setTransform((c) => (c.k === t.k && c.x === t.x && c.y === t.y ? c : t));
+        // Drawn again only if the zoom changed: after a pan both pictures stay as they are.
+        const draw = () => {
+          redraw('base', view.current.k);
+          redraw('labels', view.current.k);
+        };
+        if (byHand) settle = setTimeout(draw, SETTLE_MS);
+        else draw();
       });
     svg.call(zoomer).on('dblclick.zoom', null); // a click picks a county; don't zoom on double-click too
-    return () => svg.on('.zoom', null);
-  }, [zoomer, paint, tips]);
+    return () => {
+      clearTimeout(settle);
+      svg.on('.zoom', null);
+    };
+  }, [zoomer, paint, redraw, tips]);
 
   const latest = useRef({});
   latest.current = { shapes, size };
@@ -334,21 +440,18 @@ export default function BayMap({
 
   // A resize refits the projection: update the pan limits and re-frame the current view.
   useEffect(() => {
-    if (!projection) return;
-    const [[west, south], [east, north]] = PAN_BOUNDS;
-    const [x0, y0] = projection([west, north]);
-    const [x1, y1] = projection([east, south]);
+    if (!world) return;
     zoomer
       .extent([
         [0, 0],
         [size.width, size.height],
       ])
       .translateExtent([
-        [Math.min(x0, 0), Math.min(y0, 0)],
-        [Math.max(x1, size.width), Math.max(y1, size.height)],
+        [world[0], world[1]],
+        [world[2], world[3]],
       ]);
     fitTo(lastTarget.current, false);
-  }, [projection, size, zoomer, fitTo]);
+  }, [world, size, zoomer, fitTo]);
 
   // Fly to a bubble's center, in far enough that every one of its companies gets its own logo (none
   // left in a smaller bubble), even if that leaves some of them off screen.
@@ -420,16 +523,27 @@ export default function BayMap({
         : [],
     [projection, openCompanies],
   );
-  const markers = useMemo(() => clusterCompanies(points, transform.k), [points, transform.k]);
+  const markers = useMemo(() => clusterCompanies(points, labelK), [points, labelK]);
+
+  // From DETAIL_ZOOM on, the map's own labels (route numbers, city and place names…) are the ones
+  // placed at DETAIL_ZOOM, carried along: not worked out again at each zoom. Placed without the
+  // company markers, so they don't change with the year either; a marker hides the ones it covers.
+  const detailed = labelK >= DETAIL_ZOOM;
+  const frozen = useMemo(() => {
+    if (!detailed || !world) return null;
+    const k = DETAIL_ZOOM;
+    const bounds = world.map((v) => v * k);
+    const all = placeLabels({ projection, k, bounds, countyId, counties, countyWidths: shapes.countyWidths, places, shields, points: [], markers: [] });
+    return { k, labels: mapText(all) };
+  }, [detailed, world, projection, countyId, counties, shapes, places, shields]);
 
   const labels = useMemo(
     () =>
-      projection
+      world
         ? placeLabels({
             projection,
-            transform,
-            width: size.width,
-            height: size.height,
+            k: labelK,
+            bounds: world.map((v) => v * labelK),
             countyId,
             counties,
             countyWidths: shapes.countyWidths,
@@ -437,18 +551,18 @@ export default function BayMap({
             shields,
             points,
             markers,
-            obstacles: overlayBoxes(wrapRef.current),
+            frozen,
           })
         : [],
-    [projection, transform, size, countyId, counties, shapes, places, shields, points, markers],
+    [world, projection, labelK, countyId, counties, shapes, places, shields, points, markers, frozen],
   );
 
-  // After each render, the label layer holds labels placed for `transform`: line it up with the
-  // live view (which may have moved on since) and lay the map at that view.
+  // After each render, the pictures on screen are drawn at baseK and labelK: fit them to the live
+  // view, which may have moved on since they were asked for.
   useLayoutEffect(() => {
-    placedAt.current = transform;
+    drawn.current = { base: baseK, labels: labelK };
     paint();
-  }, [labels, transform, shapes, paint]);
+  }, [baseK, labelK, labels, shapes, world, paint]);
 
   // Tooltip at the pointer, for a county, a company or a bubble. It lives in a store, so moving the
   // pointer re-renders only the tooltip, not the map.
@@ -468,161 +582,93 @@ export default function BayMap({
     tips.set(null); // the map is about to fly away from under the pointer
     onPickCounty(geoid);
   };
+  const on = useRef({});
+  on.current = { pointerTip, hideTip, openCluster };
 
   const selected = countyId && shapes?.counties.find((c) => c.geoid === countyId);
 
-  const k = transform.k;
+  // The map's detail by the zoom it's drawn at; nothing changes from 4x on.
+  const k = baseK;
   const zoomClass = k < SHOW.casings ? 'zoom-far' : k < 4 ? 'zoom-mid' : 'zoom-near';
-  const labelClass = (l) =>
-    [
-      `map-label map-label--${l.kind}`,
-      l.muted && 'is-muted',
-      l.strong && 'is-strong',
-      l.major && 'is-major',
-      l.landmark && 'is-landmark',
-      l.geoid && fills[l.geoid]?.dark && 'on-dark',
-    ]
-      .filter(Boolean)
-      .join(' ');
+  // Each picture covers the whole pannable area at its zoom; inside it, a point p (at zoom 1) is at k·p.
+  const box = (kk) => ({
+    style: { left: world[0] * kk, top: world[1] * kk },
+    width: (world[2] - world[0]) * kk,
+    height: (world[3] - world[1]) * kk,
+  });
 
   return (
     <section ref={wrapRef} className="map-wrap" aria-label="Map of Bay Area counties">
       <div ref={stageRef} className="map-stage">
-        <svg className={`map ${zoomClass}`} width={size?.width} height={size?.height}>
-          {shapes && (
-            /* Its transform is set by paint(), so a pan or zoom doesn't re-render it. */
-            <g ref={baseRef}>
-              {shapes.counties.map((c) => {
-                const name = c.feature.properties.name;
-                return (
-                  <path
-                    key={c.geoid}
-                    className="county"
-                    d={c.d}
-                    style={{ fill: fills[c.geoid]?.fill }}
-                    tabIndex={0}
-                    role="button"
-                    aria-pressed={c.geoid === countyId}
-                    aria-label={`${name} County, ${metric.label}: ${formatValue(valueOf(c.geoid), metric.format)}`}
-                    onClick={() => pick(c.geoid)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        pick(c.geoid);
-                      }
-                    }}
-                    onPointerEnter={(e) => pointerTip({ geoid: c.geoid }, e)}
-                    onPointerMove={(e) => pointerTip({ geoid: c.geoid }, e)}
-                    onPointerLeave={hideTip}
-                    onFocus={(e) => focusTip(c, e)}
-                    onBlur={hideTip}
-                  />
-                );
-              })}
-              {k >= SHOW.places && shapes.places && (
-                <>
-                  <path className="map-places-halo" d={shapes.places} />
-                  <path className="map-places" d={shapes.places} />
-                </>
-              )}
-              {k >= SHOW.highways && shapes.highways && (
-                <>
-                  <path className="map-casing map-casing--highway" d={shapes.highways} />
-                  <path className="map-road map-road--highway" d={shapes.highways} />
-                </>
-              )}
-              {shapes.freeways && (
-                <>
-                  {k >= SHOW.casings && <path className="map-casing map-casing--freeway" d={shapes.freeways} />}
-                  <path className="map-road map-road--freeway" d={shapes.freeways} />
-                </>
-              )}
-              {/* The grey neighbours go over the roads, trimming them neatly at the region's edge. */}
-              {shapes.context && <path className="map-context" d={shapes.context} />}
-              <path className="map-borders" d={shapes.inner} />
-              <path className="map-coast" d={shapes.outer} />
-              <HoverOutline tips={tips} shapes={shapes} countyId={countyId} />
-              {selected && <path className="map-outline map-outline--selected" d={selected.d} />}
-            </g>
+        {/* Moved and scaled to the live view by paint(); drawn again only when a zoom ends. */}
+        <div ref={baseRef} className="map-world">
+          {shapes && world && (
+            <svg className={`map ${zoomClass}`} {...box(baseK)}>
+              <g transform={`translate(${-world[0] * baseK},${-world[1] * baseK}) scale(${baseK})`}>
+                {shapes.counties.map((c) => {
+                  const name = c.feature.properties.name;
+                  return (
+                    <path
+                      key={c.geoid}
+                      className="county"
+                      d={c.d}
+                      style={{ fill: fills[c.geoid]?.fill }}
+                      tabIndex={0}
+                      role="button"
+                      aria-pressed={c.geoid === countyId}
+                      aria-label={`${name} County, ${metric.label}: ${formatValue(valueOf(c.geoid), metric.format)}`}
+                      onClick={() => pick(c.geoid)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          pick(c.geoid);
+                        }
+                      }}
+                      onPointerEnter={(e) => pointerTip({ geoid: c.geoid }, e)}
+                      onPointerMove={(e) => pointerTip({ geoid: c.geoid }, e)}
+                      onPointerLeave={hideTip}
+                      onFocus={(e) => focusTip(c, e)}
+                      onBlur={hideTip}
+                    />
+                  );
+                })}
+                {k >= SHOW.places && shapes.places && (
+                  <>
+                    <path className="map-places-halo" d={shapes.places} />
+                    <path className="map-places" d={shapes.places} />
+                  </>
+                )}
+                {k >= SHOW.highways && shapes.highways && (
+                  <>
+                    <path className="map-casing map-casing--highway" d={shapes.highways} />
+                    <path className="map-road map-road--highway" d={shapes.highways} />
+                  </>
+                )}
+                {shapes.freeways && (
+                  <>
+                    {k >= SHOW.casings && <path className="map-casing map-casing--freeway" d={shapes.freeways} />}
+                    <path className="map-road map-road--freeway" d={shapes.freeways} />
+                  </>
+                )}
+                {/* The grey neighbours go over the roads, trimming them neatly at the region's edge. */}
+                {shapes.context && <path className="map-context" d={shapes.context} />}
+                <path className="map-borders" d={shapes.inner} />
+                <path className="map-coast" d={shapes.outer} />
+                <HoverOutline tips={tips} shapes={shapes} countyId={countyId} />
+                {selected && <path className="map-outline map-outline--selected" d={selected.d} />}
+              </g>
+            </svg>
           )}
-        </svg>
-        <svg ref={labelsRef} className="map-labels" width={size?.width} height={size?.height} aria-hidden="true">
-          {shapes && (
-            <>
-              {labels.map((l) =>
-                l.kind === 'cluster' ? (
-                  <g
-                    key={l.key}
-                    className="hq-cluster"
-                    transform={`translate(${l.x} ${l.y})`}
-                    onPointerEnter={(e) => pointerTip({ cluster: l }, e)}
-                    onPointerMove={(e) => pointerTip({ cluster: l }, e)}
-                    onPointerLeave={hideTip}
-                    onClick={() => openCluster(l)}
-                  >
-                    <circle className="hq-cluster__halo" r={l.r + 3.5} />
-                    <circle className="hq-cluster__disc" r={l.r} />
-                    <text dy="0.36em" textAnchor="middle" style={{ fontSize: l.members.length > 99 ? 10.5 : 12 }}>
-                      {l.members.length}+
-                    </text>
-                  </g>
-                ) : l.kind === 'hq' ? (
-                  <g
-                    key={l.key}
-                    className={['hq', `hq--${l.company.kind ?? 'hq'}`, l.company.approx && 'hq--approx'].filter(Boolean).join(' ')}
-                    transform={`translate(${l.x} ${l.y})`}
-                    onPointerEnter={(e) => pointerTip({ company: l.company, nudged: l.nudged }, e)}
-                    onPointerMove={(e) => pointerTip({ company: l.company, nudged: l.nudged }, e)}
-                    onPointerLeave={hideTip}
-                  >
-                    <circle className="hq__shadow" r={l.r} cy="1.2" />
-                    <circle className="hq__badge" r={l.r} />
-                    {l.company.icon ? (
-                      <image
-                        href={`${import.meta.env.BASE_URL}${l.company.icon}`}
-                        x={-l.r * 0.64}
-                        y={-l.r * 0.64}
-                        width={l.r * 1.28}
-                        height={l.r * 1.28}
-                      />
-                    ) : (
-                      <text className="hq__initials" dy="0.35em" textAnchor="middle" style={{ fontSize: l.r * 0.82 }}>
-                        {l.initials}
-                      </text>
-                    )}
-                  </g>
-                ) : l.kind === 'shield' ? (
-                  <g key={l.key} className={`map-shield map-shield--${l.type}`}>
-                    <rect x={l.x - l.w / 2} y={l.y - l.h / 2} width={l.w} height={l.h} rx={l.type === 'SR' ? l.h / 2 : 3} />
-                    <text x={l.x} y={l.y} dy="0.35em" textAnchor="middle">
-                      {l.text}
-                    </text>
-                  </g>
-                ) : (
-                  <g key={l.key} className={labelClass(l)}>
-                    {l.dot && <circle cx={l.dot[0]} cy={l.dot[1]} r={l.major ? 3.2 : 2.5} />}
-                    <text
-                      x={l.x}
-                      y={l.y}
-                      dy={l.lines ? undefined : '0.35em'}
-                      textAnchor={l.anchor}
-                      transform={l.angle ? `rotate(${l.angle} ${l.x} ${l.y})` : undefined}
-                    >
-                      {l.lines
-                        ? l.lines.map((line, i) => (
-                            // Lines stacked and centred on y.
-                            <tspan key={line} x={l.x} dy={`${i ? LINE_GAP : 0.35 - (LINE_GAP * (l.lines.length - 1)) / 2}em`}>
-                              {line}
-                            </tspan>
-                          ))
-                        : l.text}
-                    </text>
-                  </g>
-                ),
-              )}
-            </>
+        </div>
+        <div ref={labelsRef} className="map-world map-world--labels" aria-hidden="true">
+          {shapes && world && (
+            <svg className="map-labels" {...box(labelK)}>
+              <g transform={`translate(${-world[0] * labelK} ${-world[1] * labelK})`}>
+                <MapLabels labels={labels} fills={fills} on={on} />
+              </g>
+            </svg>
           )}
-        </svg>
+        </div>
       </div>
 
       {size && (
@@ -630,12 +676,12 @@ export default function BayMap({
       )}
 
       <div className="zoom-ctl map-panel">
-        <button type="button" onClick={() => zoomBy(2)} disabled={transform.k >= MAX_ZOOM} aria-label="Zoom in">
+        <button type="button" onClick={() => zoomBy(2)} disabled={labelK >= MAX_ZOOM} aria-label="Zoom in">
           <svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
             <path d="M12 5v14M5 12h14" />
           </svg>
         </button>
-        <button type="button" onClick={() => zoomBy(0.5)} disabled={transform.k <= 1} aria-label="Zoom out">
+        <button type="button" onClick={() => zoomBy(0.5)} disabled={labelK <= 1} aria-label="Zoom out">
           <svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
             <path d="M5 12h14" />
           </svg>
