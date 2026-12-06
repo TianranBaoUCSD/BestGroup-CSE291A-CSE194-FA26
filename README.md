@@ -8,6 +8,9 @@ cse194/
 └── backend/    FastAPI + PostgreSQL service that serves metrics by county and year
 ```
 
+## AI Use Disclosure: 
+AI was used heavily in the development and deployment of this dashboard. AI was also used in the development of our documentation and README, but only for polishing our wording. 
+
 ## How to Setup and Run the Dashboard:
 ### Dependencies and Requirements: 
 - Python 3.10+ (https://www.python.org/downloads/)
