@@ -5,6 +5,7 @@ import BayMap from './components/BayMap.jsx';
 import MapOverlay from './components/MapOverlay.jsx';
 import Legend from './components/Legend.jsx';
 import DetailsPanel from './components/DetailsPanel.jsx';
+import ResourcesPage from './components/ResourcesPage.jsx';
 import { DATASETS, YEAR_MIN } from './constants.js';
 import { useAvailableYears } from './hooks/useAvailableYears.js';
 import { useGeoData } from './hooks/useGeoData.js';
@@ -15,6 +16,15 @@ import { useShareDomains } from './hooks/useShareDomains.js';
 import { makeColorScale } from './lib/colors.js';
 import { deriveValues } from './lib/metrics.js';
 import { pickYear } from './lib/years.js';
+
+function DisclosureFooter() {
+  return (
+    <footer className="disclosure">
+      AI was used heavily in the development and deployment of this dashboard. AI was also used in the
+      development of our documentation and README, but only for polishing our wording.
+    </footer>
+  );
+}
 
 export default function App() {
   const page = usePage();
@@ -95,13 +105,14 @@ export default function App() {
 
   const recenter = () => setFitTarget({ geoid: countyId });
 
-  // The resources page is blank for now. App stays mounted, so the map keeps its state meanwhile.
+  // App stays mounted, so the map keeps its state while viewing resources.
   if (page === 'resources') {
     return (
       <div className="page">
         <div className="container">
           <Header page={page} />
-          <main className="resources" />
+          <ResourcesPage />
+          <DisclosureFooter />
         </div>
       </div>
     );
@@ -177,6 +188,7 @@ export default function App() {
             onBack={goBayArea}
           />
         </div>
+        <DisclosureFooter />
       </div>
     </div>
   );
