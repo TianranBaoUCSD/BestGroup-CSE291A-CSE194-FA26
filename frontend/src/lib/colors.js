@@ -2,7 +2,17 @@ import { scaleSequential } from 'd3-scale';
 import { interpolateReds } from 'd3-scale-chromatic';
 import { interpolateRgbBasis } from 'd3-interpolate';
 
-export const NO_DATA_COLOR = '#D9D3CA';
+/**
+ * The current theme's land and no-data colors for the map (--map-land and --map-no-data in
+ * styles.css). Call it after the theme is applied to <html>.
+ */
+export function mapColors() {
+  const css = getComputedStyle(document.documentElement);
+  return {
+    land: css.getPropertyValue('--map-land').trim() || '#ECE5DA',
+    noData: css.getPropertyValue('--map-no-data').trim() || '#D9D3CA',
+  };
+}
 
 // Housing: red heatmap. The lightest 12% of d3's Reds is skipped so low values
 // still read as "red" on top of the basemap.

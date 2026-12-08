@@ -11,6 +11,7 @@ import { useAvailableYears } from './hooks/useAvailableYears.js';
 import { useGeoData } from './hooks/useGeoData.js';
 import { useMetrics } from './hooks/useMetrics.js';
 import { usePage } from './hooks/usePage.js';
+import { useTheme } from './hooks/useTheme.js';
 import { usePlayback } from './hooks/usePlayback.js';
 import { useShareDomains } from './hooks/useShareDomains.js';
 import { makeColorScale } from './lib/colors.js';
@@ -28,6 +29,7 @@ function DisclosureFooter() {
 
 export default function App() {
   const page = usePage();
+  const [theme, setTheme] = useTheme();
   const [year, setYear] = useState(YEAR_MIN);
   const [dataset, setDataset] = useState('housing');
   const [colorMetric, setColorMetric] = useState({
@@ -110,7 +112,7 @@ export default function App() {
     return (
       <div className="page">
         <div className="container">
-          <Header page={page} />
+          <Header page={page} theme={theme} onThemeChange={setTheme} />
           <ResourcesPage />
           <DisclosureFooter />
         </div>
@@ -121,7 +123,7 @@ export default function App() {
   return (
     <div className="page">
       <div className="container">
-        <Header page={page} />
+        <Header page={page} theme={theme} onThemeChange={setTheme} />
 
         <ControlBar
           dataset={dataset}
@@ -153,6 +155,7 @@ export default function App() {
             countyId={countyId}
             onPickCounty={pickCounty}
             fitTarget={fitTarget}
+            theme={theme}
           >
             <MapOverlay
               countyOptions={countyOptions}

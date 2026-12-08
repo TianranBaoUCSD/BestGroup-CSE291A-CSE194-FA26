@@ -4,6 +4,15 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Bay Area Housing &amp; Demographics Explorer</title>
+    <script>
+      // The saved color theme, applied before the first paint (see src/hooks/useTheme.js).
+      try {
+        var theme = localStorage.getItem('bayview-theme');
+        document.documentElement.dataset.theme = theme === 'dark' || theme === 'contrast' ? theme : 'light';
+      } catch (e) {
+        document.documentElement.dataset.theme = 'light';
+      }
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link

@@ -30,7 +30,7 @@ export default function MapOverlay({
     <>
       <div className="overlay overlay--top-left">
         <form className="search map-panel" role="search" onSubmit={submit}>
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#6E6258" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--map-icon-soft)" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
             <circle cx="11" cy="11" r="6.5" />
             <path d="m16 16 4.5 4.5" />
           </svg>
@@ -76,9 +76,9 @@ export default function MapOverlay({
 
       <div className="overlay overlay--recenter">
         <button type="button" className="icon-btn map-panel" onClick={onRecenter} aria-label="Recenter map">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5F5248" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--map-icon)" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
             <circle cx="12" cy="12" r="6" />
-            <circle cx="12" cy="12" r="1.5" fill="#5F5248" />
+            <circle cx="12" cy="12" r="1.5" fill="var(--map-icon)" />
             <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
           </svg>
         </button>

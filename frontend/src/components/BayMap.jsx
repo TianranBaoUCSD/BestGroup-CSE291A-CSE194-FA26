@@ -6,7 +6,7 @@ import { select } from 'd3-selection';
 import 'd3-transition'; // adds selection.transition(), used for the animated zooms
 import { zoom as d3Zoom, zoomIdentity } from 'd3-zoom';
 import { PAN_BOUNDS } from '../constants.js';
-import { NO_DATA_COLOR } from '../lib/colors.js';
+import { mapColors } from '../lib/colors.js';
 import { formatValue } from '../lib/format.js';
 import { mainPolygon, splitBorders } from '../lib/geo.js';
 import { clusterCompanies, spreadApart, zoomToSeparate } from '../lib/clusters.js';
@@ -20,8 +20,7 @@ const padFor = (width) =>
   width < 600 ? { top: 112, right: 64, bottom: 120, left: 36 } : { top: 72, right: 64, bottom: 36, left: 36 };
 // Zoom factors at which more detail appears (1 is the whole Bay Area).
 const SHOW = { casings: 2, highways: 2, places: 2.5 };
-const LAND = '#ECE5DA'; // same as --map-land in styles.css
-const DIM = 0.6; // how far the other counties fade toward LAND while one is selected
+const DIM = 0.6; // how far the other counties fade toward the land color while one is selected
 
 // The map is drawn as two pictures, each for the whole area it can be panned over at one zoom: the
 // map itself, and its labels with the company markers. Each is its own GPU layer, moved and scaled to
@@ -163,7 +162,7 @@ const MapLabels = memo(function MapLabels({ labels, fills, on }) {
       l.strong && 'is-strong',
       l.major && 'is-major',
       l.landmark && 'is-landmark',
-      l.geoid && fills[l.geoid]?.dark && 'on-dark',
+      l.geoid && fills[l.geoid] && (fills[l.geoid].dark ? 'on-dark' : 'on-light'),
     ]
       .filter(Boolean)
       .join(' ');
@@ -268,6 +267,7 @@ export default function BayMap({
   countyId,
   onPickCounty,
   fitTarget,
+  theme,
   children,
 }) {
   const wrapRef = useRef(null);
@@ -485,16 +485,17 @@ export default function BayMap({
   // Each county's fill, and whether labels on it need light text: worked out once per change of
   // data or selection, not per label.
   const fills = useMemo(() => {
+    const { land, noData } = mapColors(); // this theme's
     const out = {};
     for (const f of counties?.features ?? []) {
       const geoid = f.properties.geoid;
       const v = values?.[geoid]?.[metric.key];
-      const color = v == null || !colorScale ? NO_DATA_COLOR : colorScale(v);
-      const fill = countyId && geoid !== countyId ? interpolateRgb(color, LAND)(DIM) : color;
+      const color = v == null || !colorScale ? noData : colorScale(v);
+      const fill = countyId && geoid !== countyId ? interpolateRgb(color, land)(DIM) : color;
       out[geoid] = { fill, dark: isDark(fill) };
     }
     return out;
-  }, [counties, values, metric, colorScale, countyId]);
+  }, [counties, values, metric, colorScale, countyId, theme]); // theme: mapColors() changes with it
 
   // Only the companies open by the selected year. One with no known opening year can't be placed
   // on the timeline, so it stays hidden.

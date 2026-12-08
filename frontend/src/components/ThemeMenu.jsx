@@ -44,18 +44,14 @@ const THEMES = [
   },
 ];
 
-/**
- * Light / dark / high-contrast picker. For now it only records the choice (shown on the button and
- * checked in the menu); no theme is applied to the page yet.
- */
-export default function ThemeMenu() {
-  const [theme, setTheme] = useState('light');
+/** Light / dark / high-contrast picker: a button showing the current theme, opening a menu of all three. */
+export default function ThemeMenu({ theme, onChange }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef(null);
   const triggerRef = useRef(null);
   const itemRefs = useRef([]);
 
-  const current = THEMES.find((t) => t.key === theme);
+  const current = THEMES.find((t) => t.key === theme) ?? THEMES[0];
 
   // While open: the checked option has focus, and a press anywhere outside closes the menu.
   useEffect(() => {
@@ -129,7 +125,7 @@ export default function ThemeMenu() {
                 aria-checked={t.key === theme}
                 tabIndex={-1}
                 onClick={() => {
-                  setTheme(t.key);
+                  onChange(t.key);
                   closeAndRefocus();
                 }}
               >

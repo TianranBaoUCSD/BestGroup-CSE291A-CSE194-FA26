@@ -13,7 +13,7 @@ const ICON = {
   'aria-hidden': true,
 };
 
-export default function Header({ page }) {
+export default function Header({ page, theme, onThemeChange }) {
   const onResources = page === 'resources';
   return (
     <header className="header">
@@ -43,7 +43,7 @@ export default function Header({ page }) {
             Resources
           </a>
         )}
-        <ThemeMenu />
+        <ThemeMenu theme={theme} onChange={onThemeChange} />
       </nav>
     </header>
   );
