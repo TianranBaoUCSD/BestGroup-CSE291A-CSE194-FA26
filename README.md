@@ -99,7 +99,7 @@ Additional sources used to determine tech company HQs/offices establishment year
 14. D3-geo (map visualization) https://d3js.org/d3-geo 
 
 ## Maintenence Note:
-Last updated: 12/5/2026 
+Last updated: 12/7/2026 
 
 As of our most recent update, this dashboard will likely not be updated after the end of 2026.
 
